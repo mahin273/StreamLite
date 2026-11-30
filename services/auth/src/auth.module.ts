@@ -7,7 +7,9 @@ import { JwtService } from './security/jwt.service.js';
 import { RateLimiterService } from './security/rate-limiter.service.js';
 import { AuthService } from './domain/auth.service.js';
 import { AuthController } from './http/auth.controller.js';
+import { ProfilesController } from './http/profiles.controller.js';
 import { JwksController } from './http/jwks.controller.js';
+import { JwtAuthGuard } from './security/jwt-auth.guard.js';
 import { EmailService } from './email/email.service.js';
 import { loadAuthConfig, type AuthConfig, AUTH_CONFIG } from './config.js';
 
@@ -18,7 +20,7 @@ export interface AuthModuleOptions extends DatabaseConfig {
 }
 
 @Module({
-  controllers: [AuthController, JwksController],
+  controllers: [AuthController, ProfilesController, JwksController],
   providers: [
     {
       provide: AUTH_DATABASE,
@@ -40,6 +42,7 @@ export interface AuthModuleOptions extends DatabaseConfig {
     EmailService,
     TokenKeyManager,
     JwtService,
+    JwtAuthGuard,
     RateLimiterService,
     AuthService,
   ],
@@ -52,6 +55,7 @@ export interface AuthModuleOptions extends DatabaseConfig {
     EmailService,
     TokenKeyManager,
     JwtService,
+    JwtAuthGuard,
     RateLimiterService,
     AuthService,
   ],
@@ -63,7 +67,7 @@ export class AuthModule {
 
     return {
       module: AuthModule,
-      controllers: [AuthController, JwksController],
+      controllers: [AuthController, ProfilesController, JwksController],
       providers: [
         {
           provide: AUTH_DATABASE,
@@ -86,6 +90,7 @@ export class AuthModule {
         EmailService,
         TokenKeyManager,
         JwtService,
+        JwtAuthGuard,
         RateLimiterService,
         AuthService,
       ],
@@ -99,6 +104,7 @@ export class AuthModule {
         EmailService,
         TokenKeyManager,
         JwtService,
+        JwtAuthGuard,
         RateLimiterService,
         AuthService,
       ],

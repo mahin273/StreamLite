@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   UsePipes,
+  UseGuards,
   Req,
   Res,
   Inject,
@@ -14,7 +15,9 @@ import { createHash } from 'node:crypto';
 import type { FastifyRequest, FastifyReply } from 'fastify';
 import { ZodValidationPipe, UnauthorizedError } from '@streamlite/http';
 import { AuthService } from '../domain/auth.service.js';
-import { JwtService } from '../security/jwt.service.js';
+import { JwtService, type StreamLiteJwtPayload } from '../security/jwt.service.js';
+import { JwtAuthGuard } from '../security/jwt-auth.guard.js';
+import { CurrentUser } from '../security/current-user.decorator.js';
 import { UserRepository } from '../store/user.repository.js';
 import { AUTH_CONFIG, type AuthConfig } from '../config.js';
 import {
@@ -38,6 +41,11 @@ import {
   type LoginResponse,
   type RefreshResponse,
 } from './dto/login.dto.js';
+import {
+  ProfileTokenDtoSchema,
+  type ProfileTokenDto,
+  type ProfileTokenResponse,
+} from './dto/profile.dto.js';
 
 @Controller('auth')
 export class AuthController {
@@ -214,5 +222,15 @@ export class AuthController {
     res.clearCookie('refreshToken', { path: cookiePath });
 
     return { message: 'All sessions logged out successfully' };
+  }
+
+  @Post('profile-token')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  async exchangeProfileToken(
+    @CurrentUser() user: StreamLiteJwtPayload,
+    @Body(new ZodValidationPipe(ProfileTokenDtoSchema)) dto: ProfileTokenDto,
+  ): Promise<ProfileTokenResponse> {
+    return this.authService.issueProfileToken(user, dto.profileId);
   }
 }

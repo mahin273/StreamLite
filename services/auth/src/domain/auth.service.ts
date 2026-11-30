@@ -19,8 +19,16 @@ import {
   GENERIC_RESET_SENT_MESSAGE,
 } from '../http/dto/email-verification.dto.js';
 import type { LoginDto, LoginResponse, RefreshResponse } from '../http/dto/login.dto.js';
-import { BadRequestError, UnauthorizedError } from '@streamlite/http';
+import type {
+  CreateProfileDto,
+  UpdateProfileDto,
+  ProfileResponse,
+  ProfileTokenResponse,
+} from '../http/dto/profile.dto.js';
+import { BadRequestError, UnauthorizedError, NotFoundError } from '@streamlite/http';
 import { logger } from '@streamlite/logger';
+import type { Profile } from '../store/user.repository.js';
+import type { StreamLiteJwtPayload } from '../security/jwt.service.js';
 
 export interface LoginResult extends LoginResponse {
   rawRefreshToken: string;
@@ -389,5 +397,145 @@ export class AuthService {
   async logoutAll(userId: string): Promise<void> {
     await this.userRepository.revokeAllUserSessions(userId);
     logger.info({ userId }, 'All user sessions revoked successfully');
+  }
+
+  /**
+   * Lists all profiles belonging to the user.
+   */
+  async listProfiles(userId: string): Promise<ProfileResponse[]> {
+    const profiles = await this.userRepository.listProfilesByUserId(userId);
+    return profiles.map(this.mapProfileToResponse);
+  }
+
+  /**
+   * Creates a new profile for the user, enforcing the max 5 profile limit and age restrictions.
+   */
+  async createProfile(userId: string, dto: CreateProfileDto): Promise<ProfileResponse> {
+    const count = await this.userRepository.countProfilesByUserId(userId);
+    if (count >= 5) {
+      throw new BadRequestError('Maximum profile limit reached (5 profiles per account)');
+    }
+
+    const isKids = dto.is_kids ?? false;
+    let ageLimit = dto.age_limit;
+    if (isKids) {
+      ageLimit = Math.min(dto.age_limit ?? 12, 12);
+    } else {
+      ageLimit = dto.age_limit ?? 18;
+    }
+
+    const profile = await this.userRepository.createProfile(userId, {
+      name: dto.name,
+      avatar: dto.avatar,
+      is_kids: isKids,
+      age_limit: ageLimit,
+    });
+
+    logger.info(
+      { userId, profileId: profile.id, name: profile.name, isKids, ageLimit },
+      'Profile created successfully',
+    );
+    return this.mapProfileToResponse(profile);
+  }
+
+  /**
+   * Updates an existing profile, ensuring tenancy boundary and age limit consistency.
+   */
+  async updateProfile(
+    profileId: string,
+    userId: string,
+    dto: UpdateProfileDto,
+  ): Promise<ProfileResponse> {
+    const existing = await this.userRepository.findProfileByIdAndUserId(profileId, userId);
+    if (!existing) {
+      throw new NotFoundError('Profile not found');
+    }
+
+    const isKids = dto.is_kids ?? existing.is_kids;
+    let ageLimit = dto.age_limit;
+    if (isKids) {
+      if (ageLimit !== undefined) {
+        ageLimit = Math.min(ageLimit, 12);
+      } else if (dto.is_kids && existing.age_limit > 12) {
+        ageLimit = 12;
+      }
+    }
+
+    const updated = await this.userRepository.updateProfile(profileId, userId, {
+      name: dto.name,
+      avatar: dto.avatar,
+      is_kids: dto.is_kids,
+      age_limit: ageLimit,
+    });
+
+    if (!updated) {
+      throw new NotFoundError('Profile not found');
+    }
+
+    logger.info({ userId, profileId, name: updated.name }, 'Profile updated successfully');
+    return this.mapProfileToResponse(updated);
+  }
+
+  /**
+   * Deletes a profile, enforcing the invariant that an account must have at least one profile.
+   */
+  async deleteProfile(profileId: string, userId: string): Promise<{ message: string }> {
+    const existing = await this.userRepository.findProfileByIdAndUserId(profileId, userId);
+    if (!existing) {
+      throw new NotFoundError('Profile not found');
+    }
+
+    const count = await this.userRepository.countProfilesByUserId(userId);
+    if (count <= 1) {
+      throw new BadRequestError("Cannot delete the account's only profile");
+    }
+
+    await this.userRepository.deleteProfile(profileId, userId);
+    logger.info({ userId, profileId }, 'Profile deleted successfully');
+    return { message: 'Profile deleted successfully' };
+  }
+
+  /**
+   * Issues a 10-minute profile-scoped JWT embedding `pid` and `age` claims.
+   */
+  async issueProfileToken(
+    claims: StreamLiteJwtPayload,
+    profileId: string,
+  ): Promise<ProfileTokenResponse> {
+    const profile = await this.userRepository.findProfileByIdAndUserId(profileId, claims.sub);
+    if (!profile) {
+      throw new NotFoundError('Profile not found');
+    }
+
+    const issued = await this.jwtService.issueProfileToken({
+      userId: claims.sub,
+      role: claims.role,
+      emailVerified: claims.email_verified,
+      sessionId: claims.sid,
+      profileId: profile.id,
+      ageLimit: profile.age_limit,
+    });
+
+    logger.info(
+      { userId: claims.sub, profileId: profile.id, ageLimit: profile.age_limit },
+      'Profile-scoped JWT issued successfully',
+    );
+
+    return {
+      accessToken: issued.token,
+      expiresIn: issued.expiresIn,
+    };
+  }
+
+  private mapProfileToResponse(p: Profile): ProfileResponse {
+    return {
+      id: p.id,
+      userId: p.user_id,
+      name: p.name,
+      avatar: p.avatar,
+      isKids: p.is_kids,
+      ageLimit: p.age_limit,
+      createdAt: p.created_at instanceof Date ? p.created_at.toISOString() : String(p.created_at),
+    };
   }
 }
