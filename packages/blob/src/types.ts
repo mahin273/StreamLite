@@ -3,6 +3,12 @@ export interface CompletedPart {
   etag: string;
 }
 
+export interface UploadedPartInfo {
+  partNumber: number;
+  etag: string;
+  size: number;
+}
+
 export interface ObjectMetadata {
   contentLength?: number | undefined;
   contentType?: string | undefined;
@@ -74,6 +80,12 @@ export interface BlobStorage {
     uploadId: string,
     parts: CompletedPart[],
   ): Promise<CompleteMultipartUploadResult>;
+
+  listMultipartParts(
+    bucket: string,
+    key: string,
+    uploadId: string,
+  ): Promise<UploadedPartInfo[]>;
 
   abortMultipartUpload(bucket: string, key: string, uploadId: string): Promise<void>;
 
