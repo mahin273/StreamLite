@@ -148,6 +148,14 @@ describe('Blob Package', () => {
       const etag2 = res2.headers.get('etag');
       assert.ok(etag2, 'Expected ETag header for part 2');
 
+      // 3b. Verify S3 ListParts returns both uploaded parts accurately
+      const listedParts = await storage.listMultipartParts(testBucket, key, uploadId);
+      assert.equal(listedParts.length, 2);
+      assert.equal(listedParts[0]!.partNumber, 1);
+      assert.equal(listedParts[0]!.size, part1Data.length);
+      assert.equal(listedParts[1]!.partNumber, 2);
+      assert.equal(listedParts[1]!.size, part2Data.length);
+
       // 4. Complete multipart upload
       const completeResult = await storage.completeMultipartUpload(testBucket, key, uploadId, [
         { partNumber: 1, etag: etag1 },

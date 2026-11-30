@@ -7,6 +7,7 @@ import {
   DeleteObjectCommand,
   CreateMultipartUploadCommand,
   UploadPartCommand,
+  ListPartsCommand,
   CompleteMultipartUploadCommand,
   AbortMultipartUploadCommand,
   HeadBucketCommand,
@@ -25,6 +26,7 @@ import type {
   ObjectMetadata,
   PresignedUrlOptions,
   PutObjectResult,
+  UploadedPartInfo,
 } from './types.js';
 
 interface S3ErrorLike {
@@ -283,6 +285,50 @@ export class S3BlobStorage implements BlobStorage {
     } catch (err) {
       logger.error({ err, bucket, key, uploadId }, 'Failed to complete multipart upload');
       throw new InternalServerError(`Failed to assemble multipart upload for: ${key}`);
+    }
+  }
+
+  async listMultipartParts(
+    bucket: string,
+    key: string,
+    uploadId: string,
+  ): Promise<UploadedPartInfo[]> {
+    try {
+      const parts: UploadedPartInfo[] = [];
+      let partNumberMarker: string | undefined;
+
+      while (true) {
+        const command = new ListPartsCommand({
+          Bucket: bucket,
+          Key: key,
+          UploadId: uploadId,
+          ...(partNumberMarker ? { PartNumberMarker: partNumberMarker } : {}),
+        });
+
+        const response = await this.s3Internal.send(command);
+        for (const p of response.Parts ?? []) {
+          if (p.PartNumber !== undefined && p.ETag) {
+            parts.push({
+              partNumber: p.PartNumber,
+              etag: p.ETag,
+              size: p.Size ?? 0,
+            });
+          }
+        }
+
+        if (!response.IsTruncated || !response.NextPartNumberMarker) {
+          break;
+        }
+        partNumberMarker = response.NextPartNumberMarker;
+      }
+
+      return parts;
+    } catch (err: unknown) {
+      if (isNotFoundError(err) || (err as S3ErrorLike)?.name === 'NoSuchUpload') {
+        return [];
+      }
+      logger.error({ err, bucket, key, uploadId }, 'Failed to list multipart upload parts');
+      throw new InternalServerError(`Failed to list multipart upload parts for: ${key}`);
     }
   }
 

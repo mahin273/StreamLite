@@ -14,6 +14,7 @@
     { "path": "./packages/proto-gen" },
     { "path": "./packages/authn" },
     { "path": "./services/auth" },
-    { "path": "./services/catalog" }
+    { "path": "./services/catalog" },
+    { "path": "./services/upload" }
   ]
 }
