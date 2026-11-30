@@ -18,6 +18,7 @@ export interface CheckVideoOwnershipRequest {
 export interface CheckVideoOwnershipResponse {
   isOwner: boolean;
   status: string;
+  titleId: string;
 }
 
 export interface GetPlayableVideoRequest {
@@ -38,6 +39,9 @@ export interface GetPlayableVideoResponse {
   masterPlaylistKey: string;
   renditions: Rendition[];
   durationSec: number;
+  status: string;
+  ageRating: number;
+  titlePublished: boolean;
 }
 
 export interface GetNextEpisodeRequest {
@@ -49,6 +53,7 @@ export interface GetNextEpisodeResponse {
   nextVideoId: string;
   title: string;
   episodeNumber: number;
+  seasonNumber: number;
 }
 
 export interface BatchGetTitleCardsRequest {
@@ -61,6 +66,8 @@ export interface TitleCard {
   posterKey: string;
   genres: string[];
   releaseYear: number;
+  slug: string;
+  ageRating: number;
 }
 
 export interface BatchGetTitleCardsResponse {
@@ -125,7 +132,7 @@ export const CheckVideoOwnershipRequest: MessageFns<CheckVideoOwnershipRequest> 
 };
 
 function createBaseCheckVideoOwnershipResponse(): CheckVideoOwnershipResponse {
-  return { isOwner: false, status: "" };
+  return { isOwner: false, status: "", titleId: "" };
 }
 
 export const CheckVideoOwnershipResponse: MessageFns<CheckVideoOwnershipResponse> = {
@@ -135,6 +142,9 @@ export const CheckVideoOwnershipResponse: MessageFns<CheckVideoOwnershipResponse
     }
     if (message.status !== "") {
       writer.uint32(18).string(message.status);
+    }
+    if (message.titleId !== "") {
+      writer.uint32(26).string(message.titleId);
     }
     return writer;
   },
@@ -166,6 +176,14 @@ export const CheckVideoOwnershipResponse: MessageFns<CheckVideoOwnershipResponse
             }
 
             message.status = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.titleId = reader.string();
             continue;
           }
         }
@@ -318,7 +336,16 @@ export const Rendition: MessageFns<Rendition> = {
 };
 
 function createBaseGetPlayableVideoResponse(): GetPlayableVideoResponse {
-  return { videoId: "", titleId: "", masterPlaylistKey: "", renditions: [], durationSec: 0 };
+  return {
+    videoId: "",
+    titleId: "",
+    masterPlaylistKey: "",
+    renditions: [],
+    durationSec: 0,
+    status: "",
+    ageRating: 0,
+    titlePublished: false,
+  };
 }
 
 export const GetPlayableVideoResponse: MessageFns<GetPlayableVideoResponse> = {
@@ -337,6 +364,15 @@ export const GetPlayableVideoResponse: MessageFns<GetPlayableVideoResponse> = {
     }
     if (message.durationSec !== 0) {
       writer.uint32(40).int32(message.durationSec);
+    }
+    if (message.status !== "") {
+      writer.uint32(50).string(message.status);
+    }
+    if (message.ageRating !== 0) {
+      writer.uint32(56).int32(message.ageRating);
+    }
+    if (message.titlePublished !== false) {
+      writer.uint32(64).bool(message.titlePublished);
     }
     return writer;
   },
@@ -392,6 +428,30 @@ export const GetPlayableVideoResponse: MessageFns<GetPlayableVideoResponse> = {
             }
 
             message.durationSec = reader.int32();
+            continue;
+          }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.status = reader.string();
+            continue;
+          }
+          case 7: {
+            if (tag !== 56) {
+              break;
+            }
+
+            message.ageRating = reader.int32();
+            continue;
+          }
+          case 8: {
+            if (tag !== 64) {
+              break;
+            }
+
+            message.titlePublished = reader.bool();
             continue;
           }
         }
@@ -454,7 +514,7 @@ export const GetNextEpisodeRequest: MessageFns<GetNextEpisodeRequest> = {
 };
 
 function createBaseGetNextEpisodeResponse(): GetNextEpisodeResponse {
-  return { hasNext: false, nextVideoId: "", title: "", episodeNumber: 0 };
+  return { hasNext: false, nextVideoId: "", title: "", episodeNumber: 0, seasonNumber: 0 };
 }
 
 export const GetNextEpisodeResponse: MessageFns<GetNextEpisodeResponse> = {
@@ -470,6 +530,9 @@ export const GetNextEpisodeResponse: MessageFns<GetNextEpisodeResponse> = {
     }
     if (message.episodeNumber !== 0) {
       writer.uint32(32).int32(message.episodeNumber);
+    }
+    if (message.seasonNumber !== 0) {
+      writer.uint32(40).int32(message.seasonNumber);
     }
     return writer;
   },
@@ -517,6 +580,14 @@ export const GetNextEpisodeResponse: MessageFns<GetNextEpisodeResponse> = {
             }
 
             message.episodeNumber = reader.int32();
+            continue;
+          }
+          case 5: {
+            if (tag !== 40) {
+              break;
+            }
+
+            message.seasonNumber = reader.int32();
             continue;
           }
         }
@@ -579,7 +650,7 @@ export const BatchGetTitleCardsRequest: MessageFns<BatchGetTitleCardsRequest> = 
 };
 
 function createBaseTitleCard(): TitleCard {
-  return { titleId: "", name: "", posterKey: "", genres: [], releaseYear: 0 };
+  return { titleId: "", name: "", posterKey: "", genres: [], releaseYear: 0, slug: "", ageRating: 0 };
 }
 
 export const TitleCard: MessageFns<TitleCard> = {
@@ -598,6 +669,12 @@ export const TitleCard: MessageFns<TitleCard> = {
     }
     if (message.releaseYear !== 0) {
       writer.uint32(40).int32(message.releaseYear);
+    }
+    if (message.slug !== "") {
+      writer.uint32(50).string(message.slug);
+    }
+    if (message.ageRating !== 0) {
+      writer.uint32(56).int32(message.ageRating);
     }
     return writer;
   },
@@ -653,6 +730,22 @@ export const TitleCard: MessageFns<TitleCard> = {
             }
 
             message.releaseYear = reader.int32();
+            continue;
+          }
+          case 6: {
+            if (tag !== 50) {
+              break;
+            }
+
+            message.slug = reader.string();
+            continue;
+          }
+          case 7: {
+            if (tag !== 56) {
+              break;
+            }
+
+            message.ageRating = reader.int32();
             continue;
           }
         }

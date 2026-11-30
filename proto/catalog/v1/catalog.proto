@@ -17,6 +17,7 @@ message CheckVideoOwnershipRequest {
 message CheckVideoOwnershipResponse {
   bool is_owner = 1;
   string status = 2;
+  string title_id = 3;
 }
 
 message GetPlayableVideoRequest {
@@ -37,6 +38,9 @@ message GetPlayableVideoResponse {
   string master_playlist_key = 3;
   repeated Rendition renditions = 4;
   int32 duration_sec = 5;
+  string status = 6;
+  int32 age_rating = 7;
+  bool title_published = 8;
 }
 
 message GetNextEpisodeRequest {
@@ -48,6 +52,7 @@ message GetNextEpisodeResponse {
   string next_video_id = 2;
   string title = 3;
   int32 episode_number = 4;
+  int32 season_number = 5;
 }
 
 message BatchGetTitleCardsRequest {
@@ -60,6 +65,8 @@ message TitleCard {
   string poster_key = 3;
   repeated string genres = 4;
   int32 release_year = 5;
+  string slug = 6;
+  int32 age_rating = 7;
 }
 
 message BatchGetTitleCardsResponse {

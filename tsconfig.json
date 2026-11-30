@@ -12,6 +12,8 @@
     { "path": "./packages/events" },
     { "path": "./packages/outbox" },
     { "path": "./packages/proto-gen" },
-    { "path": "./services/auth" }
+    { "path": "./packages/authn" },
+    { "path": "./services/auth" },
+    { "path": "./services/catalog" }
   ]
 }
