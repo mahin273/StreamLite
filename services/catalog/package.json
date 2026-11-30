@@ -1,0 +1,42 @@
+{
+  "name": "@streamlite/catalog-service",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "migrate:up": "node-pg-migrate up",
+    "migrate:down": "node-pg-migrate down",
+    "codegen:kysely": "kysely-codegen --url ${CATALOG_DB_URL:-postgres://catalog:10273@localhost:5433/catalog_db} --out-file ./src/store/types.ts",
+    "test": "node --test --test-concurrency=1 dist/**/*.test.js"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.12.5",
+    "@grpc/proto-loader": "^0.7.13",
+    "@nestjs/common": "^10.4.15",
+    "@nestjs/core": "^10.4.15",
+    "@nestjs/microservices": "^10.4.15",
+    "@nestjs/platform-fastify": "^10.4.22",
+    "@streamlite/authn": "*",
+    "@streamlite/blob": "*",
+    "@streamlite/contracts": "*",
+    "@streamlite/events": "*",
+    "@streamlite/http": "*",
+    "@streamlite/logger": "*",
+    "@streamlite/outbox": "*",
+    "@streamlite/proto-gen": "*",
+    "fastify": "^4.29.1",
+    "kysely": "^0.27.5",
+    "pg": "^8.13.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10",
+    "kysely-codegen": "^0.17.0",
+    "node-pg-migrate": "^7.8.0"
+  }
+}

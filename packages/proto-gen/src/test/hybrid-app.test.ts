@@ -38,6 +38,7 @@ class CatalogGrpcController implements CatalogServiceController {
     return {
       isOwner,
       status: isOwner ? 'READY' : 'UNAUTHORIZED',
+      titleId: isOwner ? 'ttl_123' : '',
     };
   }
 
