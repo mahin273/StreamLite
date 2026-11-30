@@ -1,12 +1,13 @@
 import { Injectable, Inject } from '@nestjs/common';
 import type { Selectable } from 'kysely';
 import type { AuthDatabase } from './database.js';
-import type { Users, EmailTokens, RefreshTokens } from './types.js';
+import type { Users, EmailTokens, RefreshTokens, Profiles } from './types.js';
 
 export const AUTH_DATABASE = 'AUTH_DATABASE';
 export type User = Selectable<Users>;
 export type EmailToken = Selectable<EmailTokens>;
 export type RefreshToken = Selectable<RefreshTokens>;
+export type Profile = Selectable<Profiles>;
 
 export interface CreateRegisteredUserParams {
   email: string;
@@ -436,5 +437,107 @@ export class UserRepository {
       .where('user_id', '=', userId)
       .where('revoked_at', 'is', null)
       .execute();
+  }
+
+  /**
+   * Retrieves all profiles belonging to a user, ordered by creation date.
+   */
+  async listProfilesByUserId(userId: string): Promise<Profile[]> {
+    return this.db
+      .selectFrom('profiles')
+      .selectAll()
+      .where('user_id', '=', userId)
+      .orderBy('created_at', 'asc')
+      .execute();
+  }
+
+  /**
+   * Retrieves a specific profile by ID and verifies user ownership.
+   */
+  async findProfileByIdAndUserId(profileId: string, userId: string): Promise<Profile | undefined> {
+    return this.db
+      .selectFrom('profiles')
+      .selectAll()
+      .where('id', '=', profileId)
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+  }
+
+  /**
+   * Counts the number of profiles belonging to a user.
+   */
+  async countProfilesByUserId(userId: string): Promise<number> {
+    const result = await this.db
+      .selectFrom('profiles')
+      .select((eb) => eb.fn.count<number>('id').as('count'))
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+
+    return Number(result?.count ?? 0);
+  }
+
+  /**
+   * Inserts a new profile for a user.
+   */
+  async createProfile(
+    userId: string,
+    data: {
+      name: string;
+      avatar?: string | undefined;
+      is_kids?: boolean | undefined;
+      age_limit?: number | undefined;
+    },
+  ): Promise<Profile> {
+    return this.db
+      .insertInto('profiles')
+      .values({
+        user_id: userId,
+        name: data.name,
+        avatar: data.avatar ?? null,
+        is_kids: data.is_kids ?? false,
+        age_limit: data.age_limit ?? 18,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+  }
+
+  /**
+   * Updates an existing profile belonging to a user.
+   */
+  async updateProfile(
+    profileId: string,
+    userId: string,
+    data: {
+      name?: string | undefined;
+      avatar?: string | null | undefined;
+      is_kids?: boolean | undefined;
+      age_limit?: number | undefined;
+    },
+  ): Promise<Profile | undefined> {
+    return this.db
+      .updateTable('profiles')
+      .set({
+        ...(data.name !== undefined ? { name: data.name } : {}),
+        ...(data.avatar !== undefined ? { avatar: data.avatar } : {}),
+        ...(data.is_kids !== undefined ? { is_kids: data.is_kids } : {}),
+        ...(data.age_limit !== undefined ? { age_limit: data.age_limit } : {}),
+      })
+      .where('id', '=', profileId)
+      .where('user_id', '=', userId)
+      .returningAll()
+      .executeTakeFirst();
+  }
+
+  /**
+   * Deletes a profile belonging to a user.
+   */
+  async deleteProfile(profileId: string, userId: string): Promise<boolean> {
+    const result = await this.db
+      .deleteFrom('profiles')
+      .where('id', '=', profileId)
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+
+    return Number(result.numDeletedRows) > 0;
   }
 }
