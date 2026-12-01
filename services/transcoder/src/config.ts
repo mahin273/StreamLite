@@ -18,6 +18,13 @@ export interface TranscoderConfig {
   rawBucket: string;
   mediaBucket: string;
   scratchDir: string;
+  ffmpegBin: string;
+  ffprobeBin: string;
+  maxVideoDurationSec: number;
+  maxVideoHeight: number;
+  segmentDurationSec: number;
+  ffmpegPreset: string;
+  ffmpegCrf: number;
 }
 
 export function loadTranscoderConfig(overrides?: Partial<TranscoderConfig>): TranscoderConfig {
@@ -50,5 +57,14 @@ export function loadTranscoderConfig(overrides?: Partial<TranscoderConfig>): Tra
     rawBucket: overrides?.rawBucket ?? process.env['S3_RAW_BUCKET'] ?? 'raw',
     mediaBucket: overrides?.mediaBucket ?? process.env['S3_MEDIA_BUCKET'] ?? 'media',
     scratchDir: overrides?.scratchDir ?? process.env['TRANSCODER_SCRATCH_DIR'] ?? '/tmp/streamlite-scratch',
+    ffmpegBin: overrides?.ffmpegBin ?? process.env['FFMPEG_PATH'] ?? 'ffmpeg',
+    ffprobeBin: overrides?.ffprobeBin ?? process.env['FFPROBE_PATH'] ?? 'ffprobe',
+    maxVideoDurationSec:
+      overrides?.maxVideoDurationSec ?? Number(process.env['MAX_VIDEO_DURATION_SEC'] || 4 * 3600),
+    maxVideoHeight: overrides?.maxVideoHeight ?? Number(process.env['MAX_VIDEO_HEIGHT'] || 4320),
+    segmentDurationSec:
+      overrides?.segmentDurationSec ?? Number(process.env['HLS_SEGMENT_DURATION_SEC'] || 6),
+    ffmpegPreset: overrides?.ffmpegPreset ?? process.env['FFMPEG_PRESET'] ?? 'veryfast',
+    ffmpegCrf: overrides?.ffmpegCrf ?? Number(process.env['FFMPEG_CRF'] || 22),
   };
 }

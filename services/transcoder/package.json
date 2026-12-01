@@ -29,6 +29,8 @@
   },
   "devDependencies": {
     "@types/pg": "^8.11.10",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
     "kysely-codegen": "^0.17.0",
     "node-pg-migrate": "^7.8.0"
   }
