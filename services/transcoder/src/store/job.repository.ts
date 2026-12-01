@@ -117,7 +117,9 @@ export class JobRepository {
           locked_by: null,
           lease_expires_at: null,
           error: null,
-          ...(params.ladder !== undefined ? { ladder: params.ladder } : {}),
+          ...(params.ladder !== undefined
+            ? { ladder: sql`${JSON.stringify(params.ladder)}::jsonb` }
+            : {}),
           finished_at: new Date(),
         })
         .where('id', '=', params.jobId)
