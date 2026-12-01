@@ -1,4 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+import { S3BlobStorage, type BlobStorage } from '@streamlite/blob';
 import { TRANSCODER_CONFIG, loadTranscoderConfig, type TranscoderConfig } from './config.js';
 import {
   TRANSCODER_DB,
@@ -9,17 +10,13 @@ import {
 import { JobRepository } from './store/job.repository.js';
 import { VideoUploadedConsumer } from './events/video-uploaded.consumer.js';
 import { JOB_PROCESSOR, type JobProcessor } from './worker/job-processor.port.js';
+import { FfmpegJobProcessor, TRANSCODER_BLOB_STORAGE } from './worker/ffmpeg-job.processor.js';
 import { TranscoderWorker } from './worker/transcoder-worker.js';
-
-class UnconfiguredJobProcessor implements JobProcessor {
-  async process(): Promise<never> {
-    throw new Error('TODO(FFmpeg Chunk): No JobProcessor implementation configured');
-  }
-}
 
 export interface TranscoderModuleOptions extends DatabaseConfig {
   transcoderConfig?: Partial<TranscoderConfig> | undefined;
   jobProcessor?: JobProcessor | undefined;
+  blobStorage?: BlobStorage | undefined;
 }
 
 @Module({})
@@ -31,7 +28,7 @@ export class TranscoderModule {
       maxConnections: options?.maxConnections,
     });
 
-    const jobProcessor = options?.jobProcessor ?? new UnconfiguredJobProcessor();
+    const blobStorage = options?.blobStorage ?? new S3BlobStorage();
 
     return {
       module: TranscoderModule,
@@ -39,7 +36,10 @@ export class TranscoderModule {
         { provide: TRANSCODER_CONFIG, useValue: config },
         { provide: TRANSCODER_DB, useValue: db },
         { provide: TRANSCODER_POOL, useValue: pool },
-        { provide: JOB_PROCESSOR, useValue: jobProcessor },
+        { provide: TRANSCODER_BLOB_STORAGE, useValue: blobStorage },
+        options?.jobProcessor
+          ? { provide: JOB_PROCESSOR, useValue: options.jobProcessor }
+          : { provide: JOB_PROCESSOR, useClass: FfmpegJobProcessor },
         JobRepository,
         VideoUploadedConsumer,
         TranscoderWorker,
@@ -48,6 +48,7 @@ export class TranscoderModule {
         TRANSCODER_CONFIG,
         TRANSCODER_DB,
         TRANSCODER_POOL,
+        TRANSCODER_BLOB_STORAGE,
         JOB_PROCESSOR,
         JobRepository,
         VideoUploadedConsumer,

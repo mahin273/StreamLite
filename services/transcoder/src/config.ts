@@ -25,6 +25,7 @@ export interface TranscoderConfig {
   segmentDurationSec: number;
   ffmpegPreset: string;
   ffmpegCrf: number;
+  uploadPoolConcurrency: number;
 }
 
 export function loadTranscoderConfig(overrides?: Partial<TranscoderConfig>): TranscoderConfig {
@@ -66,5 +67,8 @@ export function loadTranscoderConfig(overrides?: Partial<TranscoderConfig>): Tra
       overrides?.segmentDurationSec ?? Number(process.env['HLS_SEGMENT_DURATION_SEC'] || 6),
     ffmpegPreset: overrides?.ffmpegPreset ?? process.env['FFMPEG_PRESET'] ?? 'veryfast',
     ffmpegCrf: overrides?.ffmpegCrf ?? Number(process.env['FFMPEG_CRF'] || 22),
+    uploadPoolConcurrency:
+      overrides?.uploadPoolConcurrency ??
+      Number(process.env['TRANSCODER_UPLOAD_CONCURRENCY'] || 16),
   };
 }
