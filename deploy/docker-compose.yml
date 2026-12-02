@@ -246,6 +246,34 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # ============================================================================
+  # Media Edge Proxy & Segment Cache (Nginx secure_link + SeaweedFS S3)
+  # ============================================================================
+  media-edge:
+    image: nginx:1.27-alpine
+    container_name: streamlite-media-edge
+    profiles: ["core"]
+    depends_on:
+      s3:
+        condition: service_healthy
+    environment:
+      MEDIA_SECRET: ${MEDIA_SECRET:-dev_media_edge_signing_secret_key_32}
+      NGINX_ENVSUBST_FILTER: "^MEDIA_"
+    ports:
+      - "${MEDIA_EDGE_PORT:-8090}:8090"
+    volumes:
+      - ./nginx/media-edge.conf.template:/etc/nginx/templates/default.conf.template:ro,z
+      - mediacache:/var/cache/nginx/media
+    networks:
+      - edge
+      - backend
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8090/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
 # ==============================================================================
 # Networks & Storage Volumes
 # ==============================================================================
@@ -274,3 +302,5 @@ volumes:
     name: streamlite-redpandadata
   s3data:
     name: streamlite-s3data
+  mediacache:
+    name: streamlite-mediacache

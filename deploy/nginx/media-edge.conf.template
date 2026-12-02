@@ -1,0 +1,88 @@
+proxy_cache_path /var/cache/nginx/media levels=1:2 keys_zone=media:50m max_size=2g inactive=24h use_temp_path=off;
+
+upstream media_s3_upstream {
+  server s3:8333;
+  keepalive 32;
+}
+
+map $http_origin $cors_origin {
+  default "http://localhost:8080";
+  "http://localhost:8080" "http://localhost:8080";
+  "http://127.0.0.1:8080" "http://127.0.0.1:8080";
+  "http://localhost:5173" "http://localhost:5173";
+  "http://127.0.0.1:5173" "http://127.0.0.1:5173";
+}
+
+server {
+  listen 8090;
+  server_tokens off;
+
+  location = /healthz {
+    access_log off;
+    default_type text/plain;
+    return 200 "ok\n";
+  }
+
+  location ~ "^/media/(?<exp>[0-9]+)/(?<sig>[A-Za-z0-9_-]+)/(?<vid>[0-9a-fA-F-]{36})/(?<rest>.+)$" {
+    add_header Access-Control-Allow-Origin $cors_origin always;
+    add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+    add_header Access-Control-Allow-Headers "Range, Origin, Accept" always;
+    add_header Access-Control-Expose-Headers "Content-Length, Content-Range, X-Cache" always;
+    add_header Vary "Origin" always;
+    add_header X-Cache $upstream_cache_status always;
+    add_header Cache-Control "private, max-age=3600" always;
+
+    if ($request_method = OPTIONS) {
+      return 204;
+    }
+
+    secure_link $sig,$exp;
+    secure_link_md5 "$exp $vid ${MEDIA_SECRET}";
+    if ($secure_link = "")  { return 403; }
+    if ($secure_link = "0") { return 410; }
+
+    proxy_pass http://media_s3_upstream/media/$vid/$rest;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Origin "";
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Vary;
+
+    proxy_cache media;
+    proxy_cache_key "media:$vid/$rest";
+    proxy_cache_lock on;
+    proxy_cache_valid 200 206 7d;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+  }
+
+  location ~ ^/img/(?<rest>.+)$ {
+    add_header Access-Control-Allow-Origin $cors_origin always;
+    add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+    add_header Vary "Origin" always;
+    add_header X-Cache $upstream_cache_status always;
+    add_header Cache-Control "public, max-age=86400" always;
+
+    if ($request_method = OPTIONS) {
+      return 204;
+    }
+
+    proxy_pass http://media_s3_upstream/images/$rest;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Origin "";
+    proxy_hide_header Access-Control-Allow-Origin;
+    proxy_hide_header Access-Control-Allow-Methods;
+    proxy_hide_header Access-Control-Allow-Headers;
+    proxy_hide_header Access-Control-Expose-Headers;
+    proxy_hide_header Vary;
+
+    proxy_cache media;
+    proxy_cache_key "img:$rest";
+    proxy_cache_lock on;
+    proxy_cache_valid 200 7d;
+    proxy_ignore_headers Cache-Control Expires Set-Cookie Vary;
+  }
+}
