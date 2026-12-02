@@ -6,7 +6,15 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/*.d.ts'],
+    ignores: ['**/dist/**', '**/dist-test/**', '**/node_modules/**', '**/coverage/**', '**/*.d.ts'],
+  },
+  {
+    files: ['web/**/*.{ts,tsx}'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
   },
   {
     files: ['**/*.cjs'],
