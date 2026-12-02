@@ -17,6 +17,7 @@
     { "path": "./services/catalog" },
     { "path": "./services/upload" },
     { "path": "./services/transcoder" },
-    { "path": "./services/streaming" }
+    { "path": "./services/streaming" },
+    { "path": "./services/watch-history" }
   ]
 }
