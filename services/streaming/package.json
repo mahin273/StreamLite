@@ -27,6 +27,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@streamlite/blob": "*",
     "jose": "^6.2.17"
   }
 }

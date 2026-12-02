@@ -8,6 +8,7 @@
   },
   "references": [
     { "path": "../../packages/authn" },
+    { "path": "../../packages/blob" },
     { "path": "../../packages/contracts" },
     { "path": "../../packages/http" },
     { "path": "../../packages/logger" },
