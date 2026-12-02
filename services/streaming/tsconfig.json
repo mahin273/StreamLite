@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "references": [
+    { "path": "../../packages/authn" },
+    { "path": "../../packages/contracts" },
+    { "path": "../../packages/http" },
+    { "path": "../../packages/logger" },
+    { "path": "../../packages/proto-gen" }
+  ],
+  "include": ["src/**/*"]
+}
