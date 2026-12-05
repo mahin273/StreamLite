@@ -48,6 +48,7 @@ export class ProgressService {
 
     const snapshot: ProgressSnapshot = {
       profileId: user.pid,
+      userId: user.sub,
       videoId: dto.videoId,
       titleId: dto.titleId,
       positionSec: clampedPosition,
@@ -147,6 +148,46 @@ export class ProgressService {
         stored.last_watched_at instanceof Date
           ? stored.last_watched_at.toISOString()
           : String(stored.last_watched_at),
+    };
+  }
+
+  /**
+   * Internal lookup used by WatchGrpcController (`GetPosition`) with Redis-first reads
+   * and transparent PostgreSQL fallback.
+   */
+  async getRawProgressByIds(
+    profileId: string,
+    videoId: string,
+  ): Promise<{ positionSec: number; durationSec: number; completed: boolean }> {
+    try {
+      const cached = await this.bufferStore.getProgress(profileId, videoId);
+      if (cached) {
+        return {
+          positionSec: cached.positionSec,
+          durationSec: cached.durationSec,
+          completed: cached.completed,
+        };
+      }
+    } catch (err) {
+      logger.warn(
+        {
+          err: err instanceof Error ? err.message : String(err),
+          profileId,
+          videoId,
+        },
+        'Redis progress read failed during gRPC lookup; falling back to PostgreSQL',
+      );
+    }
+
+    const stored = await this.repository.findProgress(profileId, videoId);
+    if (!stored) {
+      return { positionSec: 0, durationSec: 0, completed: false };
+    }
+
+    return {
+      positionSec: stored.position_sec,
+      durationSec: stored.duration_sec,
+      completed: stored.completed,
     };
   }
 }

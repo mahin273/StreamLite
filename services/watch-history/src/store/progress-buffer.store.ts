@@ -7,6 +7,7 @@ export type PlaybackProgressState = 'playing' | 'paused' | 'ended';
 
 export interface ProgressSnapshot {
   profileId: string;
+  userId?: string | undefined;
   videoId: string;
   titleId: string;
   positionSec: number;
@@ -41,6 +42,7 @@ export class ProgressBufferStore {
     const tx = this.redis.multi();
     tx.hset(hashKey, {
       profileId: snapshot.profileId,
+      ...(snapshot.userId ? { userId: snapshot.userId } : {}),
       videoId: snapshot.videoId,
       titleId: snapshot.titleId,
       positionSec: String(snapshot.positionSec),
@@ -131,8 +133,47 @@ export class ProgressBufferStore {
     return res === 'PONG';
   }
 
+  /**
+   * Deletes one video progress hash and its dirty-set marker cleanly so deleted history
+   * cannot be served stale from Redis or resurrected by the background flush worker.
+   */
+  async deleteProgress(profileId: string, videoId: string): Promise<void> {
+    const hashKey = ProgressBufferStore.progressHashKey(profileId, videoId);
+    const member = ProgressBufferStore.dirtyMember(profileId, videoId);
+    const tx = this.redis.multi();
+    tx.del(hashKey);
+    tx.srem(ProgressBufferStore.DIRTY_SET_KEY, member);
+    await tx.exec();
+  }
+
+  /**
+   * Uses cursor-based Redis SCAN (never KEYS) to evict all cached progress hashes and
+   * dirty-set members belonging to `profileId`.
+   */
+  async clearProfileProgress(profileId: string): Promise<number> {
+    const pattern = `progress:${profileId}:*`;
+    let cursor = '0';
+    let removed = 0;
+
+    do {
+      const [nextCursor, keys] = await this.redis.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+      cursor = nextCursor;
+      if (keys.length > 0) {
+        const dirtyMembers = keys.map((key) => key.slice('progress:'.length));
+        const tx = this.redis.multi();
+        tx.del(...keys);
+        tx.srem(ProgressBufferStore.DIRTY_SET_KEY, ...dirtyMembers);
+        await tx.exec();
+        removed += keys.length;
+      }
+    } while (cursor !== '0');
+
+    return removed;
+  }
+
   private static parseHash(raw: Record<string, string>): ProgressSnapshot | null {
     const profileId = raw['profileId'];
+    const userId = raw['userId'];
     const videoId = raw['videoId'];
     const titleId = raw['titleId'];
     const positionStr = raw['positionSec'];
@@ -156,6 +197,7 @@ export class ProgressBufferStore {
 
     return {
       profileId,
+      ...(userId ? { userId } : {}),
       videoId,
       titleId,
       positionSec,

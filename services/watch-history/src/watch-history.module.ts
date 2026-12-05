@@ -19,15 +19,25 @@ import {
   ProgressBufferStore,
 } from './store/progress-buffer.store.js';
 import { WatchRepository } from './store/watch.repository.js';
+import {
+  CATALOG_NEXT_EPISODE_PORT,
+  CatalogNextEpisodeGrpcClient,
+  type CatalogNextEpisodePort,
+} from './grpc/catalog-next-episode.client.js';
+import { WatchGrpcController } from './grpc/watch.grpc.controller.js';
+import { LibraryService } from './domain/library.service.js';
 import { ProgressService } from './domain/progress.service.js';
 import { ProgressFlushWorker } from './worker/progress-flush.worker.js';
+import { WatchEventsHandler } from './events/watch-events.handler.js';
 import { ProgressController } from './http/progress.controller.js';
+import { MeController } from './http/me.controller.js';
 import { HealthController } from './http/health.controller.js';
 
 export interface WatchHistoryModuleOptions extends DatabaseConfig {
   watchConfig?: Partial<WatchConfig> | undefined;
   authnOptions?: AuthnModuleOptions | undefined;
   redisClient?: Redis | undefined;
+  catalogNextEpisode?: CatalogNextEpisodePort | undefined;
 }
 
 @Module({})
@@ -62,26 +72,34 @@ export class WatchHistoryModule implements OnApplicationShutdown {
     return {
       module: WatchHistoryModule,
       imports: [AuthnModule.register(authnOptions)],
-      controllers: [ProgressController, HealthController],
+      controllers: [ProgressController, MeController, HealthController, WatchGrpcController],
       providers: [
         { provide: WATCH_CONFIG, useValue: config },
         { provide: WATCH_DB, useValue: db },
         { provide: WATCH_POOL, useValue: pool },
         { provide: WATCH_REDIS_CLIENT, useValue: redisClient },
+        options?.catalogNextEpisode
+          ? { provide: CATALOG_NEXT_EPISODE_PORT, useValue: options.catalogNextEpisode }
+          : { provide: CATALOG_NEXT_EPISODE_PORT, useClass: CatalogNextEpisodeGrpcClient },
         ProgressBufferStore,
         WatchRepository,
         ProgressService,
+        LibraryService,
         ProgressFlushWorker,
+        WatchEventsHandler,
       ],
       exports: [
         WATCH_CONFIG,
         WATCH_DB,
         WATCH_POOL,
         WATCH_REDIS_CLIENT,
+        CATALOG_NEXT_EPISODE_PORT,
         ProgressBufferStore,
         WatchRepository,
         ProgressService,
+        LibraryService,
         ProgressFlushWorker,
+        WatchEventsHandler,
       ],
     };
   }
