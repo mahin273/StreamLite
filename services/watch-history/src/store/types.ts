@@ -51,6 +51,12 @@ export interface ProcessedEvents {
   processed_at: Generated<Timestamp>;
 }
 
+export interface ProfileOwners {
+  profile_id: string;
+  updated_at: Generated<Timestamp>;
+  user_id: string;
+}
+
 export interface Ratings {
   profile_id: string;
   title_id: string;
@@ -73,6 +79,7 @@ export interface DB {
   outbox: Outbox;
   pgmigrations: Pgmigrations;
   processed_events: ProcessedEvents;
+  profile_owners: ProfileOwners;
   ratings: Ratings;
   watch_progress: WatchProgress;
 }

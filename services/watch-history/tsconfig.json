@@ -12,7 +12,8 @@
     { "path": "../../packages/events" },
     { "path": "../../packages/http" },
     { "path": "../../packages/logger" },
-    { "path": "../../packages/outbox" }
+    { "path": "../../packages/outbox" },
+    { "path": "../../packages/proto-gen" }
   ],
   "include": ["src/**/*"]
 }

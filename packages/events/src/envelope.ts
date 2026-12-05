@@ -132,7 +132,7 @@ export type WatchEventData = z.infer<typeof WatchEventDataSchema>;
 export const RatingChangedEventDataSchema = z.object({
   profileId: z.string().uuid(),
   titleId: z.string().uuid(),
-  score: z.number().int().min(1).max(5),
+  value: z.union([z.literal(-1), z.literal(0), z.literal(1)]),
 });
 export type RatingChangedEventData = z.infer<typeof RatingChangedEventDataSchema>;
 
@@ -146,6 +146,7 @@ export type MyListChangedEventData = z.infer<typeof MyListChangedEventDataSchema
 export const UserDeletedEventDataSchema = z.object({
   userId: z.string().uuid(),
   deletedAt: z.string().datetime(),
+  profileIds: z.array(z.string().uuid()).optional(),
 });
 export type UserDeletedEventData = z.infer<typeof UserDeletedEventDataSchema>;
 
