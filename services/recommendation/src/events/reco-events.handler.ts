@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type pg from 'pg';
 import { z } from 'zod';
 import {
@@ -20,6 +20,7 @@ import {
 } from '../domain/scoring.js';
 import { TrendingService } from '../domain/trending.service.js';
 import { RECO_POOL } from '../store/database.js';
+import { SimilarityJobService } from '../worker/similarity-scheduler.service.js';
 
 const CONSUMER_NAME = 'recommendation-svc';
 
@@ -49,6 +50,7 @@ export class RecoEventsHandler {
     @Inject(RECO_POOL) private readonly pool: pg.Pool,
     @Inject(RECO_CONFIG) private readonly config: RecoConfig,
     private readonly trendingService: TrendingService,
+    @Optional() private readonly similarityJob?: SimilarityJobService,
   ) {}
 
   async handleTitlePublished(envelope: EventEnvelope<unknown>): Promise<{ processed: boolean }> {
@@ -218,6 +220,10 @@ export class RecoEventsHandler {
       await this.trendingService.bumpTitle(data.titleId, titleGenres, decayedDelta);
     }
 
+    if (result.processed) {
+      this.similarityJob?.notifyInteractionBurst();
+    }
+
     return { processed: result.processed };
   }
 
@@ -243,6 +249,10 @@ export class RecoEventsHandler {
       },
     );
 
+    if (result.processed) {
+      this.similarityJob?.notifyInteractionBurst();
+    }
+
     return { processed: result.processed };
   }
 
@@ -267,6 +277,10 @@ export class RecoEventsHandler {
         );
       },
     );
+
+    if (result.processed) {
+      this.similarityJob?.notifyInteractionBurst();
+    }
 
     return { processed: result.processed };
   }

@@ -80,6 +80,7 @@ describe('Recommendation Event Aggregation & Trending ZSETs (Integration)', () =
           redisUrl,
           trendingHalfLifeDays: 3,
           trendingWindowDays: 30,
+          autoStartSimilarityJob: false,
         },
         authnOptions: {
           localJwks: { keys: [publicJwk] },
