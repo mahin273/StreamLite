@@ -274,6 +274,40 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # ============================================================================
+  # API Gateway (Traefik v3 — Routing, CORS, CSP, Rate Limit & Body Cap)
+  # ============================================================================
+  gateway:
+    image: traefik:v3.2
+    container_name: streamlite-gateway
+    profiles: ["core"]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      GATEWAY_AUTH_URL: ${GATEWAY_AUTH_URL:-http://host.docker.internal:3001}
+      GATEWAY_CATALOG_URL: ${GATEWAY_CATALOG_URL:-http://host.docker.internal:3002}
+      GATEWAY_UPLOAD_URL: ${GATEWAY_UPLOAD_URL:-http://host.docker.internal:3003}
+      GATEWAY_STREAMING_URL: ${GATEWAY_STREAMING_URL:-http://host.docker.internal:3004}
+      GATEWAY_WATCH_HISTORY_URL: ${GATEWAY_WATCH_HISTORY_URL:-http://host.docker.internal:3005}
+      GATEWAY_RECOMMENDATION_URL: ${GATEWAY_RECOMMENDATION_URL:-http://host.docker.internal:3006}
+      GATEWAY_WEB_URL: ${GATEWAY_WEB_URL:-http://host.docker.internal:5173}
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro,z
+      - ./traefik/dynamic.yml:/etc/traefik/dynamic.yml:ro,z
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - edge
+      - backend
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
 # ==============================================================================
 # Networks & Storage Volumes
 # ==============================================================================
