@@ -14,6 +14,10 @@ const RecoConfigSchema = z.object({
   trendingWindowDays: z.number().int().positive(),
   similarityTopK: z.number().int().positive(),
   maxGenrePerRow: z.number().int().positive(),
+  similarityIntervalMs: z.number().int().positive(),
+  similarityBurstThreshold: z.number().int().positive(),
+  maxRecsPerProfile: z.number().int().positive(),
+  autoStartSimilarityJob: z.boolean(),
 });
 
 export type RecoConfig = z.infer<typeof RecoConfigSchema>;
@@ -41,5 +45,13 @@ export function loadRecoConfig(overrides?: Partial<RecoConfig>): RecoConfig {
       overrides?.similarityTopK ?? Number(process.env['RECO_SIMILARITY_TOP_K'] || 30),
     maxGenrePerRow:
       overrides?.maxGenrePerRow ?? Number(process.env['RECO_MAX_GENRE_PER_ROW'] || 3),
+    similarityIntervalMs:
+      overrides?.similarityIntervalMs ?? Number(process.env['RECO_SIMILARITY_INTERVAL_MS'] || 600_000),
+    similarityBurstThreshold:
+      overrides?.similarityBurstThreshold ??
+      Number(process.env['RECO_SIMILARITY_BURST_THRESHOLD'] || 20),
+    maxRecsPerProfile:
+      overrides?.maxRecsPerProfile ?? Number(process.env['RECO_MAX_PER_PROFILE'] || 50),
+    autoStartSimilarityJob: overrides?.autoStartSimilarityJob ?? true,
   });
 }

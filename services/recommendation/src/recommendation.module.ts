@@ -15,7 +15,9 @@ import {
   type RecoDatabase,
 } from './store/database.js';
 import { RECO_REDIS_CLIENT, TrendingService } from './domain/trending.service.js';
+import { HomeRecsService } from './domain/home-recs.service.js';
 import { RecoRepository } from './store/reco.repository.js';
+import { SimilarityJobService } from './worker/similarity-scheduler.service.js';
 import { RecoEventsHandler } from './events/reco-events.handler.js';
 import { RecsController } from './http/recs.controller.js';
 import { HealthController } from './http/health.controller.js';
@@ -66,6 +68,8 @@ export class RecommendationModule implements OnApplicationShutdown {
         { provide: RECO_REDIS_CLIENT, useValue: redisClient },
         RecoRepository,
         TrendingService,
+        HomeRecsService,
+        SimilarityJobService,
         RecoEventsHandler,
       ],
       exports: [
@@ -75,6 +79,8 @@ export class RecommendationModule implements OnApplicationShutdown {
         RECO_REDIS_CLIENT,
         RecoRepository,
         TrendingService,
+        HomeRecsService,
+        SimilarityJobService,
         RecoEventsHandler,
       ],
     };
