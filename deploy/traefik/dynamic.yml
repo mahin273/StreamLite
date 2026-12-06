@@ -1,0 +1,226 @@
+http:
+  routers:
+    ping-route:
+      rule: 'Path(`/ping`)'
+      entryPoints:
+        - web
+      priority: 100
+      service: ping@internal
+
+    me-watch-routes:
+      rule: 'PathPrefix(`/api/v1/me/continue-watching`) || PathPrefix(`/api/v1/me/history`) || PathPrefix(`/api/v1/me/list`) || PathPrefix(`/api/v1/me/ratings`)'
+      entryPoints:
+        - web
+      priority: 30
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: watch-history-svc
+
+    admin-catalog-routes:
+      rule: 'PathPrefix(`/api/v1/admin/titles`)'
+      entryPoints:
+        - web
+      priority: 30
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: catalog-svc
+
+    admin-auth-routes:
+      rule: 'PathPrefix(`/api/v1/admin/users`)'
+      entryPoints:
+        - web
+      priority: 25
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: auth-svc
+
+    auth-routes:
+      rule: 'PathPrefix(`/api/v1/auth`) || PathPrefix(`/api/v1/profiles`) || PathPrefix(`/api/v1/.well-known`)'
+      entryPoints:
+        - web
+      priority: 15
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: auth-svc
+
+    catalog-routes:
+      rule: 'PathPrefix(`/api/v1/titles`) || PathPrefix(`/api/v1/genres`) || PathPrefix(`/api/v1/videos`)'
+      entryPoints:
+        - web
+      priority: 15
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: catalog-svc
+
+    upload-routes:
+      rule: 'PathPrefix(`/api/v1/uploads`)'
+      entryPoints:
+        - web
+      priority: 15
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: upload-svc
+
+    streaming-routes:
+      rule: 'PathPrefix(`/api/v1/playback`)'
+      entryPoints:
+        - web
+      priority: 15
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: streaming-svc
+
+    watch-progress-routes:
+      rule: 'PathPrefix(`/api/v1/progress`)'
+      entryPoints:
+        - web
+      priority: 15
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: watch-history-svc
+
+    recs-routes:
+      rule: 'PathPrefix(`/api/v1/recs`)'
+      entryPoints:
+        - web
+      priority: 15
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: recommendation-svc
+
+    me-auth-routes:
+      rule: 'PathPrefix(`/api/v1/me`)'
+      entryPoints:
+        - web
+      priority: 10
+      middlewares:
+        - api-rate-limit
+        - security-headers
+        - api-cors
+        - api-body-limit
+        - api-strip-prefix
+      service: auth-svc
+
+    web-routes:
+      rule: 'PathPrefix(`/`)'
+      entryPoints:
+        - web
+      priority: 1
+      middlewares:
+        - api-rate-limit
+        - security-headers
+      service: web-svc
+
+  middlewares:
+    api-strip-prefix:
+      stripPrefix:
+        prefixes:
+          - "/api/v1"
+
+    api-rate-limit:
+      rateLimit:
+        average: 100
+        burst: 200
+
+    api-body-limit:
+      buffering:
+        maxRequestBodyBytes: 1048576
+
+    api-cors:
+      headers:
+        accessControlAllowMethods:
+          - GET
+          - POST
+          - PUT
+          - PATCH
+          - DELETE
+          - OPTIONS
+        accessControlAllowHeaders:
+          - Authorization
+          - Content-Type
+          - X-Request-Id
+        accessControlAllowOriginList:
+          - "http://localhost:8080"
+          - "http://localhost:5173"
+        accessControlAllowCredentials: true
+        accessControlMaxAge: 86400
+        addVaryHeader: true
+
+    security-headers:
+      headers:
+        contentTypeNosniff: true
+        frameDeny: true
+        referrerPolicy: "strict-origin-when-cross-origin"
+        contentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: http://localhost:8090; media-src 'self' blob: http://localhost:8090; connect-src 'self' http://localhost:8080 http://localhost:8090 http://localhost:8333; worker-src 'self' blob:; frame-ancestors 'none'"
+
+  services:
+    auth-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_AUTH_URL" | default "http://host.docker.internal:3001" }}'
+
+    catalog-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_CATALOG_URL" | default "http://host.docker.internal:3002" }}'
+
+    upload-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_UPLOAD_URL" | default "http://host.docker.internal:3003" }}'
+
+    streaming-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_STREAMING_URL" | default "http://host.docker.internal:3004" }}'
+
+    watch-history-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_WATCH_HISTORY_URL" | default "http://host.docker.internal:3005" }}'
+
+    recommendation-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_RECOMMENDATION_URL" | default "http://host.docker.internal:3006" }}'
+
+    web-svc:
+      loadBalancer:
+        servers:
+          - url: '{{ env "GATEWAY_WEB_URL" | default "http://host.docker.internal:5173" }}'
