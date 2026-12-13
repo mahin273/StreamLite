@@ -19,6 +19,7 @@
     "@streamlite/contracts": "*",
     "@streamlite/http": "*",
     "@streamlite/logger": "*",
+    "@streamlite/otel": "*",
     "@streamlite/proto-gen": "*",
     "fastify": "^4.29.1",
     "ioredis": "^6.0.0",

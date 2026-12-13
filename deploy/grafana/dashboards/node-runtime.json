@@ -1,0 +1,49 @@
+{
+  "uid": "streamlite-node-runtime",
+  "title": "StreamLite - Node.js Runtime & Event Loop Lag",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Event Loop Lag p99 by Service (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "nodejs_eventloop_lag_p99_seconds",
+          "legendFormat": "p99 {{service}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Heap Used Bytes by Service",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "nodejs_heap_size_used_bytes",
+          "legendFormat": "heap {{service}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "GC Duration p95 by Kind (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (service, kind, le) (rate(nodejs_gc_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{service}} ({{kind}})"
+        }
+      ]
+    }
+  ]
+}

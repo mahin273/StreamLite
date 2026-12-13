@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { AuthnModule, type AuthnModuleOptions } from '@streamlite/authn';
 import { S3BlobStorage, type BlobStorage } from '@streamlite/blob';
+import { OtelMetricsModule } from '@streamlite/otel';
 import { CATALOG_CONFIG, loadCatalogConfig, type CatalogConfig } from './config.js';
 import {
   CATALOG_DB,
@@ -42,7 +43,10 @@ export class CatalogModule {
 
     return {
       module: CatalogModule,
-      imports: [AuthnModule.register(authnOptions)],
+      imports: [
+        AuthnModule.register(authnOptions),
+        OtelMetricsModule.register({ serviceName: 'catalog' }),
+      ],
       controllers: [
         TitlesController,
         GenresController,

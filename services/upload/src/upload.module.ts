@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { AuthnModule, type AuthnModuleOptions } from '@streamlite/authn';
 import { S3BlobStorage, type BlobStorage } from '@streamlite/blob';
+import { OtelMetricsModule } from '@streamlite/otel';
 import { UPLOAD_CONFIG, loadUploadConfig, type UploadConfig } from './config.js';
 import {
   CATALOG_OWNERSHIP_PORT,
@@ -43,7 +44,10 @@ export class UploadModule {
 
     return {
       module: UploadModule,
-      imports: [AuthnModule.register(authnOptions)],
+      imports: [
+        AuthnModule.register(authnOptions),
+        OtelMetricsModule.register({ serviceName: 'upload' }),
+      ],
       controllers: [UploadsController],
       providers: [
         { provide: UPLOAD_CONFIG, useValue: config },

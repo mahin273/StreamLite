@@ -1,9 +1,18 @@
 entryPoints:
   web:
     address: ":8080"
+  metrics:
+    address: ":8082"
 
 ping:
   entryPoint: web
+
+metrics:
+  prometheus:
+    entryPoint: metrics
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
 
 providers:
   file:

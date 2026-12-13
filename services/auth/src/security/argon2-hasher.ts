@@ -1,5 +1,6 @@
 import { Injectable, Optional, Inject } from '@nestjs/common';
 import argon2 from 'argon2';
+import { MetricsRegistry } from '@streamlite/otel';
 import { AsyncSemaphore } from './semaphore.js';
 
 export const ARGON2_OPTIONS = 'ARGON2_OPTIONS';
@@ -27,7 +28,10 @@ export class Argon2Hasher {
   private readonly timeCost: number;
   private readonly parallelism: number;
 
-  constructor(@Optional() @Inject(ARGON2_OPTIONS) options?: Argon2Options) {
+  constructor(
+    @Optional() @Inject(ARGON2_OPTIONS) options?: Argon2Options,
+    @Optional() private readonly metrics?: MetricsRegistry,
+  ) {
     this.semaphore = new AsyncSemaphore(options?.maxConcurrent ?? 4);
 
     // In unit/integration tests, allow lightweight options if specified or under test env
@@ -47,24 +51,34 @@ export class Argon2Hasher {
   }
 
   async hash(password: string): Promise<string> {
-    return this.semaphore.run(async () => {
-      return argon2.hash(password, {
-        type: argon2.argon2id,
-        memoryCost: this.memoryCost,
-        timeCost: this.timeCost,
-        parallelism: this.parallelism,
+    const startNs = process.hrtime.bigint();
+    try {
+      return await this.semaphore.run(async () => {
+        return argon2.hash(password, {
+          type: argon2.argon2id,
+          memoryCost: this.memoryCost,
+          timeCost: this.timeCost,
+          parallelism: this.parallelism,
+        });
       });
-    });
+    } finally {
+      this.metrics?.argon2WaitSeconds.observe(Number(process.hrtime.bigint() - startNs) / 1e9);
+    }
   }
 
   async verify(hash: string, plainText: string): Promise<boolean> {
-    return this.semaphore.run(async () => {
-      try {
-        return await argon2.verify(hash, plainText);
-      } catch {
-        return false;
-      }
-    });
+    const startNs = process.hrtime.bigint();
+    try {
+      return await this.semaphore.run(async () => {
+        try {
+          return await argon2.verify(hash, plainText);
+        } catch {
+          return false;
+        }
+      });
+    } finally {
+      this.metrics?.argon2WaitSeconds.observe(Number(process.hrtime.bigint() - startNs) / 1e9);
+    }
   }
 
   /**

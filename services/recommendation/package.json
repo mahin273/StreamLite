@@ -21,6 +21,7 @@
     "@streamlite/events": "*",
     "@streamlite/http": "*",
     "@streamlite/logger": "*",
+    "@streamlite/otel": "*",
     "@streamlite/outbox": "*",
     "fastify": "^4.29.1",
     "ioredis": "^6.0.0",

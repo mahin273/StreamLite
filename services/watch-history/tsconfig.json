@@ -12,6 +12,7 @@
     { "path": "../../packages/events" },
     { "path": "../../packages/http" },
     { "path": "../../packages/logger" },
+    { "path": "../../packages/otel" },
     { "path": "../../packages/outbox" },
     { "path": "../../packages/proto-gen" }
   ],

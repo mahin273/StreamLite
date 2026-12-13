@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AuthenticatedUser } from '@streamlite/authn';
 import { ConflictError, ForbiddenError, NotFoundError } from '@streamlite/http';
 import { logger } from '@streamlite/logger';
+import { MetricsRegistry } from '@streamlite/otel';
 import { STREAMING_CONFIG, type StreamingConfig } from '../config.js';
 import {
   CATALOG_PLAYBACK_PORT,
@@ -28,6 +29,7 @@ export class StreamingService {
     @Inject(CATALOG_PLAYBACK_PORT) private readonly catalogClient: CatalogPlaybackPort,
     @Inject(WATCH_POSITION_PORT) private readonly watchClient: WatchPositionPort,
     private readonly streamSlots: StreamSlotService,
+    @Optional() private readonly metrics?: MetricsRegistry,
   ) {}
 
   /**
@@ -53,12 +55,14 @@ export class StreamingService {
       throw new NotFoundError('Requested title is not published');
     }
     if (playable.status.toUpperCase() !== 'READY') {
+      this.metrics?.playbackAuthorizationsTotal.inc({ result: 'not_ready' });
       throw new ConflictError(`Video is not ready for playback (status: ${playable.status})`);
     }
 
     // 2. Enforce maturity rating (fail closed if age claim is absent)
     const profileAge = typeof user.age === 'number' ? user.age : 0;
     if (playable.ageRating > profileAge) {
+      this.metrics?.playbackAuthorizationsTotal.inc({ result: 'maturity_denied' });
       throw new ForbiddenError(
         `Video maturity rating (${playable.ageRating}+) exceeds profile limit (${profileAge}+)`,
       );
@@ -74,11 +78,15 @@ export class StreamingService {
     );
 
     if (!slot.acquired) {
+      this.metrics?.playbackAuthorizationsTotal.inc({ result: 'stream_limit' });
       throw new StreamLimitExceededError(
         this.config.maxConcurrentStreams,
         this.config.streamSlotTtlSec,
       );
     }
+
+    this.metrics?.playbackAuthorizationsTotal.inc({ result: 'allowed' });
+    this.metrics?.activeStreams.set(slot.activeCount);
 
     try {
       // 4. Fetch resume position (degrades to 0) and best-effort next episode concurrently
@@ -166,6 +174,7 @@ export class StreamingService {
     }
 
     await this.streamSlots.releaseSlot(user.sub, sessionId);
+    this.metrics?.activeStreams.dec();
     logger.info({ userId: user.sub, profileId: user.pid, sessionId }, 'Playback slot released');
   }
 }

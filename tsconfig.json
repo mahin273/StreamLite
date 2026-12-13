@@ -13,6 +13,7 @@
     { "path": "./packages/outbox" },
     { "path": "./packages/proto-gen" },
     { "path": "./packages/authn" },
+    { "path": "./packages/otel" },
     { "path": "./services/auth" },
     { "path": "./services/catalog" },
     { "path": "./services/upload" },
