@@ -1,23 +1,40 @@
 COMPOSE_FILE := deploy/docker-compose.yml
 
-.PHONY: up down down-v restart ps logs lint typecheck test clean
+.PHONY: up down down-v up-obs down-obs restart ps logs migrate build lint typecheck test e2e clean
 
 up:
-	docker compose -f $(COMPOSE_FILE) --profile core up -d
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core up -d --wait
 
 down:
-	docker compose -f $(COMPOSE_FILE) --profile core down
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core down
 
 down-v:
-	docker compose -f $(COMPOSE_FILE) --profile core down -v
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core --profile obs down -v
+
+up-obs:
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core --profile obs up -d --wait
+
+down-obs:
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile obs down
 
 restart: down up
 
 ps:
-	docker compose -f $(COMPOSE_FILE) --profile core ps
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core --profile obs ps
 
 logs:
-	docker compose -f $(COMPOSE_FILE) --profile core logs -f
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core logs -f
+
+migrate:
+	DATABASE_URL="$${AUTH_DB_URL:-postgres://auth:10273@localhost:5438/auth_db}" npm run migrate:up --workspace=@streamlite/auth-service
+	DATABASE_URL="$${CATALOG_DB_URL:-postgres://catalog:10273@localhost:5433/catalog_db}" npm run migrate:up --workspace=@streamlite/catalog-service
+	DATABASE_URL="$${UPLOAD_DB_URL:-postgres://upload:10273@localhost:5434/upload_db}" npm run migrate:up --workspace=@streamlite/upload-service
+	DATABASE_URL="$${TRANSCODER_DB_URL:-postgres://transcoder:10273@localhost:5439/transcoder_db}" npm run migrate:up --workspace=@streamlite/transcoder-service
+	DATABASE_URL="$${WATCH_DB_URL:-postgres://watch:10273@localhost:5436/watch_db}" npm run migrate:up --workspace=@streamlite/watch-history-service
+	DATABASE_URL="$${RECO_DB_URL:-postgres://reco:10273@localhost:5437/reco_db}" npm run migrate:up --workspace=@streamlite/recommendation-service
+
+build:
+	npm run build
 
 lint:
 	npm run lint
@@ -27,6 +44,9 @@ typecheck:
 
 test:
 	npm test
+
+e2e:
+	./scripts/e2e.sh
 
 clean:
 	npm run clean

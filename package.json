@@ -6,7 +6,8 @@
   "workspaces": [
     "packages/*",
     "services/*",
-    "web"
+    "web",
+    "e2e"
   ],
   "engines": {
     "node": ">=22.0.0",
@@ -15,6 +16,7 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "e2e": "npm run build -w @streamlite/e2e && npm run e2e -w @streamlite/e2e",
     "lint": "eslint .",
     "format": "prettier --write \"**/*.{ts,js,json,md,yml,yaml}\"",
     "format:check": "prettier --check \"**/*.{ts,js,json,md,yml,yaml}\"",

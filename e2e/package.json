@@ -1,0 +1,37 @@
+{
+  "name": "@streamlite/e2e",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rm -rf dist tsconfig.tsbuildinfo",
+    "e2e": "node --test --test-concurrency=1 dist/**/*.test.js"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^9.4.0",
+    "@nestjs/common": "^10.4.15",
+    "@nestjs/core": "^10.4.15",
+    "@nestjs/microservices": "^10.4.15",
+    "@nestjs/platform-fastify": "^10.4.22",
+    "@streamlite/auth-service": "*",
+    "@streamlite/blob": "*",
+    "@streamlite/catalog-service": "*",
+    "@streamlite/events": "*",
+    "@streamlite/http": "*",
+    "@streamlite/outbox": "*",
+    "@streamlite/proto-gen": "*",
+    "@streamlite/streaming-service": "*",
+    "@streamlite/transcoder-service": "*",
+    "@streamlite/upload-service": "*",
+    "@streamlite/watch-history-service": "*",
+    "ffmpeg-static": "^5.3.0",
+    "ffprobe-static": "^3.1.0",
+    "ioredis": "^6.0.0",
+    "kysely": "^0.27.5",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.10"
+  }
+}
