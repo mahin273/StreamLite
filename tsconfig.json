@@ -20,6 +20,7 @@
     { "path": "./services/transcoder" },
     { "path": "./services/streaming" },
     { "path": "./services/watch-history" },
-    { "path": "./services/recommendation" }
+    { "path": "./services/recommendation" },
+    { "path": "./e2e" }
   ]
 }

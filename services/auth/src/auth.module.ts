@@ -69,7 +69,6 @@ export class AuthModule {
 
     return {
       module: AuthModule,
-      imports: [OtelMetricsModule.register({ serviceName: 'auth' })],
       controllers: [AuthController, ProfilesController, JwksController],
       providers: [
         {

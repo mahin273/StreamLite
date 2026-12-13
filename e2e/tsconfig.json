@@ -1,0 +1,23 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true
+  },
+  "references": [
+    { "path": "../packages/blob" },
+    { "path": "../packages/events" },
+    { "path": "../packages/http" },
+    { "path": "../packages/outbox" },
+    { "path": "../packages/proto-gen" },
+    { "path": "../services/auth" },
+    { "path": "../services/catalog" },
+    { "path": "../services/streaming" },
+    { "path": "../services/transcoder" },
+    { "path": "../services/upload" },
+    { "path": "../services/watch-history" }
+  ],
+  "include": ["src/**/*"]
+}

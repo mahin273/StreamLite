@@ -191,35 +191,32 @@ StreamLite is organized as an npm monorepo with strict TypeScript project refere
 ```text
 StreamLite/
 ├── packages/                         # Reusable core libraries (internal workspaces)
-│   ├── contracts/                    # Zod schemas, DTOs, pagination, enums, problem details
-│   ├── logger/                       # Pino logging with AsyncLocalStorage & PII redaction
-│   ├── http/                         # RFC 7807 problem details exception filters & decorators
+│   ├── authn/                        # Remote JWKS verification, @Roles & @RequireProfile guards
 │   ├── blob/                         # Dual-client S3 storage abstraction (SeaweedFS)
+│   ├── contracts/                    # Zod schemas, DTOs, pagination, enums, problem details
 │   ├── events/                       # KafkaJS wrapper, envelope serialization & DLQ routing
+│   ├── http/                         # RFC 7807 problem details exception filters & decorators
+│   ├── logger/                       # Pino logging with AsyncLocalStorage & PII redaction
+│   ├── otel/                         # OpenTelemetry tracing, prom-client RED & domain /metrics
 │   ├── outbox/                       # Transactional outbox relay & idempotent consumer
 │   └── proto-gen/                    # Buf-generated TypeScript types & gRPC service interfaces
 │
 ├── services/                         # Microservices (NestJS + Fastify)
-│   ├── auth/                         # Identity, sessions, JWKS, token rotation & Kysely store
-│   ├── catalog/                      # Titles, seasons, episodes, search & gRPC server (planned)
-│   ├── upload/                       # Resumable S3 multipart upload lifecycle (planned)
-│   ├── transcoder/                   # FFmpeg ABR HLS worker & lease job queue (planned)
-│   ├── streaming/                    # Playback authorization & signed link generator (planned)
-│   ├── watch-history/                # Watch progress, Redis write-behind & library (planned)
-│   └── recommendation/               # Trending scores & worker_threads similarity (planned)
+│   ├── auth/                         # Identity, sessions, JWKS, profiles, lockout & token rotation
+│   ├── catalog/                      # Titles, seasons, episodes, full-text search & gRPC server
+│   ├── upload/                       # Resumable S3 multipart upload lifecycle & quotas
+│   ├── transcoder/                   # FFmpeg ABR HLS worker, S3 semaphore & lease job queue
+│   ├── streaming/                    # Playback authorization, Redis Lua slots & signed URLs
+│   ├── watch-history/                # Watch progress, Redis write-behind, Continue Watching & library
+│   └── recommendation/               # Time-decayed trending & worker_threads cosine similarity
 │
-├── proto/                            # Protocol Buffer contract definitions
-│   ├── catalog/v1/catalog.proto      # Catalog gRPC service specifications
-│   ├── watch/v1/watch.proto          # Watch history gRPC service specifications
-│   └── buf.yaml                      # Buf CLI configuration
-│
-├── deploy/                           # Deployment & local infrastructure
-│   ├── docker-compose.yml            # Multi-container orchestration (Core & Observability profiles)
-│   ├── postgres/                     # Database initialization scripts
-│   └── seaweedfs/                    # S3 bucket configuration & CORS policies
-│
-├── web/                              # Client application (React + Vite + hls.js)
-├── Makefile                          # Unified developer command automation
+├── e2e/                              # Cross-service E2E journey & chaos verification suite
+├── web/                              # Client application (React + Vite + hls.js player MVP)
+├── docs/                             # Operational runbook and Architecture Decision Records (ADRs)
+├── scripts/                          # Automation runners (e2e.sh)
+├── proto/                            # Protocol Buffer contract definitions & buf.yaml
+├── deploy/                           # Docker Compose + Traefik, Nginx, OTel, Prometheus, Grafana
+├── Makefile                          # Unified developer & operator command automation
 ├── tsconfig.base.json                # Strict TypeScript root compiler configuration
 └── package.json                      # Workspaces configuration and root scripts
 ```
@@ -230,23 +227,19 @@ StreamLite/
 
 All infrastructure runs via `deploy/docker-compose.yml` across two isolated Docker bridge networks (`streamlite-edge` and `streamlite-backend`).
 
-| Service                  | Container Name                   | Host Port | Internal Port | Protocol   | Purpose                                                    |
-| :----------------------- | :------------------------------- | :-------- | :------------ | :--------- | :--------------------------------------------------------- |
-| **API Gateway**          | `streamlite-gateway`             | `8080`    | `80`          | HTTP/REST  | Traefik v3 edge routing, rate limiting & CORS              |
-| **Media Edge**           | `streamlite-media-edge`          | `8090`    | `80`          | HTTP/HLS   | Nginx reverse proxy with `secure_link` & segment cache     |
-| **S3 Storage**           | `streamlite-s3`                  | `8333`    | `8333`        | HTTP/S3    | SeaweedFS S3 storage API (`raw`, `media`, `images`)        |
-| **S3 Filer**             | `streamlite-s3`                  | `8888`    | `8888`        | HTTP       | SeaweedFS internal file manager                            |
-| **Kafka Broker**         | `streamlite-redpanda`            | `19092`   | `9092`        | Kafka Wire | Redpanda event broker (Kafka API v2 compatible)            |
-| **Kafka Admin**          | `streamlite-redpanda`            | `9644`    | `9644`        | HTTP       | Redpanda admin and healthcheck endpoint                    |
-| **Redis**                | `streamlite-redis`               | `6379`    | `6379`        | RESP       | Session limits, write-behind buffering & trending feeds    |
-| **Mailpit Web**          | `streamlite-mailpit`             | `8025`    | `8025`        | HTTP       | Local SMTP inbox interface for email verification          |
-| **Mailpit SMTP**         | `streamlite-mailpit`             | `1025`    | `1025`        | SMTP       | Local mail transfer protocol catcher                       |
-| **Postgres: Auth**       | `streamlite-postgres-auth`       | `5438`    | `5432`        | PostgreSQL | Identity, credentials, profiles, sessions (`auth_db`)      |
-| **Postgres: Catalog**    | `streamlite-postgres-catalog`    | `5433`    | `5432`        | PostgreSQL | Titles, seasons, episodes, search indexes (`catalog_db`)   |
-| **Postgres: Upload**     | `streamlite-postgres-upload`     | `5434`    | `5432`        | PostgreSQL | Multipart upload sessions & metadata (`upload_db`)         |
-| **Postgres: Transcoder** | `streamlite-postgres-transcoder` | `5435`    | `5432`        | PostgreSQL | Transcoding job queue, leases & metrics (`transcoder_db`)  |
-| **Postgres: Watch**      | `streamlite-postgres-watch`      | `5436`    | `5432`        | PostgreSQL | Progress offsets, watch history, My List (`watch_db`)      |
-| **Postgres: Reco**       | `streamlite-postgres-reco`       | `5437`    | `5432`        | PostgreSQL | Similarity scores & cached recommendation rows (`reco_db`) |
+| Service                  | Container Name                   | Host Port | Internal Port | Profile | Purpose                                                    |
+| :----------------------- | :------------------------------- | :-------- | :------------ | :------ | :--------------------------------------------------------- |
+| **API Gateway**          | `streamlite-gateway`             | `8080`    | `8080`        | `core`  | Traefik v3 edge routing, CORS, CSP, rate limit & body cap  |
+| **Media Edge**           | `streamlite-media-edge`          | `8090`    | `8090`        | `core`  | Nginx reverse proxy with `secure_link` & segment cache     |
+| **S3 Storage**           | `streamlite-s3`                  | `8333`    | `8333`        | `core`  | SeaweedFS S3 storage API (`raw`, `media`, `images`)        |
+| **Kafka Broker**         | `streamlite-redpanda`            | `19092`   | `9092`        | `core`  | Redpanda event broker (Kafka API v2 compatible)            |
+| **Redis**                | `streamlite-redis`               | `6379`    | `6379`        | `core`  | Stream limits, write-behind buffer & trending feeds        |
+| **Mailpit Web**          | `streamlite-mailpit`             | `8025`    | `8025`        | `core`  | Local SMTP inbox interface for verification emails         |
+| **Postgres Databases**   | `streamlite-postgres-*`          | `5433–5438`| `5432`       | `core`  | Isolated DBs (`catalog`, `upload`, `transcoder`, `watch`, `reco`, `auth`) |
+| **Grafana**              | `streamlite-grafana`             | `3000`    | `3000`        | `obs`   | 6 provisioned dashboards & Prometheus/Jaeger datasources   |
+| **Prometheus**           | `streamlite-prometheus`          | `9090`    | `9090`        | `obs`   | RED/runtime metrics scraper & 5 SLO alert rules            |
+| **Jaeger UI**            | `streamlite-jaeger`              | `16686`   | `16686`       | `obs`   | Distributed trace search & cross-service waterfalls        |
+| **OTel Collector**       | `streamlite-otel-collector`      | `4317/4318`| `4317/4318`  | `obs`   | OTLP gRPC/HTTP ingestion to Jaeger & Prometheus            |
 
 ---
 
@@ -308,14 +301,16 @@ All infrastructure runs via `deploy/docker-compose.yml` across two isolated Dock
 ### Common Make Commands
 
 ```bash
-make up         # Boot all core infrastructure containers in the background
-make down       # Gracefully stop all infrastructure containers
-make down-v     # Stop containers and purge all local storage volumes
-make ps         # Inspect running containers and their health statuses
-make logs       # Stream real-time logs from infrastructure containers
-make test       # Run tests across all packages and services
+make up         # Boot core infrastructure containers (--profile core)
+make up-obs     # Boot core + OTel Collector, Jaeger, Prometheus & Grafana (--profile obs)
+make down       # Stop core containers cleanly
+make down-v     # Stop core & obs containers and purge local volumes
+make migrate    # Apply pending forward-only SQL migrations across all 6 DBs
+make build      # Build all TypeScript workspaces and Vite web bundle
+make test       # Run workspace unit and integration test suites
+make e2e        # Run cross-service E2E journey & fault-injection chaos tests
 make lint       # Run ESLint across all workspaces
-make typecheck  # Run TypeScript typechecks across the monorepo
+make typecheck  # Run strict composite TypeScript checking across all references
 make clean      # Clean compilation artifacts and build caches
 ```
 
@@ -343,6 +338,20 @@ make clean      # Clean compilation artifacts and build caches
 - **Constant-Time Verification:** Argon2id password verification and cryptographic token lookups execute in constant time to prevent timing attacks.
 - **Safe Integer Serialization:** PostgreSQL `int8` (OID 20) values are converted by a configured type parser to native JavaScript numbers, preventing integer parsing bugs while remaining within safe numeric bounds ($< 2^{53} - 1$).
 - **Fail-Fast Configuration:** Every package and service validates its environment configuration at boot time using strict Zod schemas. Missing or malformed variables terminate the process immediately.
+
+### Security Threat Checklist & Mitigations
+
+- **Credential Stuffing & Brute Force:** Pre-flight Redis sliding-window rate limiting (HTTP `429`) + per-account PostgreSQL exponential lockout (`locked_until`) checked *before* bounded Argon2id hashing.
+- **Refresh Token Theft:** Rotating `SHA-256` token hashes (`bytea`) with immediate entire `family_id` revocation upon stale token reuse; cookies restricted to `HttpOnly; SameSite=Strict; Path=/api/v1/auth`.
+- **XSS Token Theft:** Access JWTs held strictly in browser JS memory (`AuthClient`); gateway `Content-Security-Policy` locks `frame-ancestors 'none'` and restricts `script-src`/`connect-src`.
+- **IDOR & Parental Bypass:** Every ownership/profile query enforces `WHERE ... AND user_id = $2`; profile age limits are cryptographically signed (`pid`, `age`) and fail closed (`age ?? 0`) with `Cache-Control: private` on age-filtered catalog responses.
+- **Malicious Uploads & Signed Link Sharing:** Browsers upload directly to SeaweedFS via presigned URLs under strict `1 MiB` gateway caps; `ffprobe` + array-arg `execFile` validate media without shells; `media-edge` enforces expiring IP-independent HMAC/MD5 `secure_link` URLs (`403`/`410`).
+- **Stream-Limit Concurrency Bypass:** Single Redis Lua script atomically prunes expired slots, asserts `ZCARD < max`, and registers active playback sessions.
+
+### Documentation & Architecture Decisions
+
+- [Operator Runbook](./docs/runbook.md) — Startup profiles, migrations, Prometheus alert response playbooks, and key rotation
+- Architecture Decision Records ([ADRs](./docs/adr/)): [DB-per-service & Kysely](./docs/adr/0001-database-per-service-and-kysely.md), [Outbox & Redpanda](./docs/adr/0002-transactional-outbox-redpanda.md), [Presigned S3 & Media Edge](./docs/adr/0003-direct-s3-presigned-and-media-edge.md), [Two-Tier JWTs](./docs/adr/0004-two-tier-jwt-and-refresh-families.md), and [Postgres Lease Job Queue](./docs/adr/0005-postgres-leases-over-kafka-worker.md)
 
 ---
 
