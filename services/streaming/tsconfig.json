@@ -12,6 +12,7 @@
     { "path": "../../packages/contracts" },
     { "path": "../../packages/http" },
     { "path": "../../packages/logger" },
+    { "path": "../../packages/otel" },
     { "path": "../../packages/proto-gen" }
   ],
   "include": ["src/**/*"]

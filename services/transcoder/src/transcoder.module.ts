@@ -1,5 +1,6 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { S3BlobStorage, type BlobStorage } from '@streamlite/blob';
+import { OtelMetricsModule } from '@streamlite/otel';
 import { TRANSCODER_CONFIG, loadTranscoderConfig, type TranscoderConfig } from './config.js';
 import {
   TRANSCODER_DB,
@@ -32,6 +33,7 @@ export class TranscoderModule {
 
     return {
       module: TranscoderModule,
+      imports: [OtelMetricsModule.register({ serviceName: 'transcoder' })],
       providers: [
         { provide: TRANSCODER_CONFIG, useValue: config },
         { provide: TRANSCODER_DB, useValue: db },

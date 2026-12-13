@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { AuthnModule, type AuthnModuleOptions } from '@streamlite/authn';
+import { OtelMetricsModule } from '@streamlite/otel';
 import {
   STREAMING_CONFIG,
   loadStreamingConfig,
@@ -47,7 +48,10 @@ export class StreamingModule {
 
     return {
       module: StreamingModule,
-      imports: [AuthnModule.register(authnOptions)],
+      imports: [
+        AuthnModule.register(authnOptions),
+        OtelMetricsModule.register({ serviceName: 'streaming' }),
+      ],
       controllers: [PlaybackController, HealthController],
       providers: [
         { provide: STREAMING_CONFIG, useValue: config },

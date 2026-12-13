@@ -6,6 +6,7 @@ import {
   type VideoTranscodeFailedEventData,
 } from '@streamlite/events';
 import { getTraceId, logger } from '@streamlite/logger';
+import { MetricsRegistry } from '@streamlite/otel';
 import { TRANSCODER_CONFIG, type TranscoderConfig, loadTranscoderConfig } from '../config.js';
 import { JobRepository, type JobRow, type OutboxEventInsert } from '../store/job.repository.js';
 import type { Json } from '../store/types.js';
@@ -29,6 +30,7 @@ export class TranscoderWorker {
     private readonly repository: JobRepository,
     @Inject(JOB_PROCESSOR) private readonly processor: JobProcessor,
     @Optional() @Inject(TRANSCODER_CONFIG) config?: TranscoderConfig,
+    @Optional() private readonly metrics?: MetricsRegistry,
   ) {
     this.cfg = config ?? loadTranscoderConfig();
   }
@@ -126,6 +128,7 @@ export class TranscoderWorker {
       }
     };
 
+    const jobStartNs = process.hrtime.bigint();
     try {
       const result = await this.processor.process(job, {
         signal: jobController.signal,
@@ -149,6 +152,11 @@ export class TranscoderWorker {
           'Skipped completion commit because worker no longer holds running lease',
         );
       } else {
+        this.metrics?.transcodeJobsTotal.inc({ status: 'done' });
+        this.metrics?.transcodeDurationSeconds.observe(
+          { rendition: 'ladder' },
+          Number(process.hrtime.bigint() - jobStartNs) / 1e9,
+        );
         logger.info(
           { jobId: job.id, videoId: job.video_id, workerId: this.cfg.workerId },
           'Transcoding job completed successfully',
@@ -185,6 +193,7 @@ export class TranscoderWorker {
           errorMsg,
           outboxEvent: this.buildFailedOutboxEvent(job, errorMsg),
         });
+        this.metrics?.transcodeJobsTotal.inc({ status: 'dead' });
         logger.error(
           { jobId: job.id, videoId: job.video_id, attempts: job.attempts, isPermanent, errorMsg },
           'Job marked dead and video.transcode_failed queued in outbox',
@@ -200,6 +209,7 @@ export class TranscoderWorker {
           errorMsg,
           backoffSec,
         });
+        this.metrics?.transcodeJobsTotal.inc({ status: 'failed' });
         logger.warn(
           { jobId: job.id, videoId: job.video_id, attempts: job.attempts, backoffSec, errorMsg },
           'Transient failure; job requeued with exponential backoff',

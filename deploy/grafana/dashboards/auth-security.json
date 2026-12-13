@@ -1,0 +1,49 @@
+{
+  "uid": "streamlite-auth-security",
+  "title": "StreamLite - Auth & Security",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Login Failures Rate by Reason",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (reason) (rate(login_failures_total[5m]))",
+          "legendFormat": "{{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Argon2id Wait & Hashing p95 Latency (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(argon2_wait_seconds_bucket[5m])))",
+          "legendFormat": "p95 argon2_wait_seconds"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Traefik 429 Rate Limit Responses",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (router) (rate(traefik_router_requests_total{code=\"429\"}[1m]))",
+          "legendFormat": "429 {{router}}"
+        }
+      ]
+    }
+  ]
+}

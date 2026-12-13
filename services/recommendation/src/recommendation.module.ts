@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { AuthnModule, type AuthnModuleOptions } from '@streamlite/authn';
+import { OtelMetricsModule } from '@streamlite/otel';
 import { RECO_CONFIG, loadRecoConfig, type RecoConfig } from './config.js';
 import {
   RECO_DB,
@@ -59,7 +60,10 @@ export class RecommendationModule implements OnApplicationShutdown {
 
     return {
       module: RecommendationModule,
-      imports: [AuthnModule.register(authnOptions)],
+      imports: [
+        AuthnModule.register(authnOptions),
+        OtelMetricsModule.register({ serviceName: 'recommendation' }),
+      ],
       controllers: [RecsController, HealthController],
       providers: [
         { provide: RECO_CONFIG, useValue: config },

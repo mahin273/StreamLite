@@ -1,0 +1,49 @@
+groups:
+  - name: streamlite.slo.alerts
+    rules:
+      - alert: TranscodeQueueDepthHigh
+        expr: transcode_queue_depth > 25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Transcode queue depth elevated"
+          description: "transcode_queue_depth has exceeded 25 queued/running jobs for 10 minutes."
+
+      - alert: HighHttpErrorRate
+        expr: >
+          sum(rate(streamlite_http_errors_total[5m]))
+          / clamp_min(sum(rate(streamlite_http_requests_total[5m])), 0.001) > 0.02
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "HTTP 5xx error rate above 2%"
+          description: "StreamLite services returned >2% HTTP 5xx errors over the last 5 minutes."
+
+      - alert: KafkaConsumerLagGrowing
+        expr: deriv(consumer_lag[10m]) > 0 and max(consumer_lag) > 100
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Kafka consumer group lag growing"
+          description: "consumer_lag has trended upward for 10 minutes."
+
+      - alert: TranscodeDeadJobsDetected
+        expr: increase(transcode_jobs_total{status="dead"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dead transcode job detected"
+          description: "One or more transcoding jobs exhausted max attempts and transitioned to dead."
+
+      - alert: EventLoopLagP99High
+        expr: nodejs_eventloop_lag_p99_seconds > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Node.js event-loop lag p99 > 100 ms"
+          description: "Event-loop lag p99 exceeded 100 ms for 5 minutes on {{ $labels.service }}."

@@ -24,6 +24,7 @@
     "@streamlite/events": "*",
     "@streamlite/http": "*",
     "@streamlite/logger": "*",
+    "@streamlite/otel": "*",
     "@streamlite/outbox": "*",
     "@streamlite/proto-gen": "*",
     "fastify": "^4.29.1",

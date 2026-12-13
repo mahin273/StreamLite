@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Redis } from 'ioredis';
 import { AuthnModule, type AuthnModuleOptions } from '@streamlite/authn';
+import { OtelMetricsModule } from '@streamlite/otel';
 import { WATCH_CONFIG, loadWatchConfig, type WatchConfig } from './config.js';
 import {
   WATCH_DB,
@@ -71,7 +72,10 @@ export class WatchHistoryModule implements OnApplicationShutdown {
 
     return {
       module: WatchHistoryModule,
-      imports: [AuthnModule.register(authnOptions)],
+      imports: [
+        AuthnModule.register(authnOptions),
+        OtelMetricsModule.register({ serviceName: 'watch-history' }),
+      ],
       controllers: [ProgressController, MeController, HealthController, WatchGrpcController],
       providers: [
         { provide: WATCH_CONFIG, useValue: config },

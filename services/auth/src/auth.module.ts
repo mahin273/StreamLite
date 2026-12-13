@@ -1,4 +1,5 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+import { OtelMetricsModule } from '@streamlite/otel';
 import { createAuthDatabase, type DatabaseConfig, AUTH_DB } from './store/database.js';
 import { AUTH_DATABASE, UserRepository } from './store/user.repository.js';
 import { Argon2Hasher } from './security/argon2-hasher.js';
@@ -20,6 +21,7 @@ export interface AuthModuleOptions extends DatabaseConfig {
 }
 
 @Module({
+  imports: [OtelMetricsModule.register({ serviceName: 'auth' })],
   controllers: [AuthController, ProfilesController, JwksController],
   providers: [
     {
@@ -67,6 +69,7 @@ export class AuthModule {
 
     return {
       module: AuthModule,
+      imports: [OtelMetricsModule.register({ serviceName: 'auth' })],
       controllers: [AuthController, ProfilesController, JwksController],
       providers: [
         {

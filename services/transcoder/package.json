@@ -20,6 +20,7 @@
     "@streamlite/events": "*",
     "@streamlite/http": "*",
     "@streamlite/logger": "*",
+    "@streamlite/otel": "*",
     "@streamlite/outbox": "*",
     "kysely": "^0.27.5",
     "pg": "^8.13.1",

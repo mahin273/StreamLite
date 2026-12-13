@@ -1,5 +1,6 @@
 import { Injectable, Inject, Optional } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { MetricsRegistry } from '@streamlite/otel';
 import { Argon2Hasher } from '../security/argon2-hasher.js';
 import { JwtService } from '../security/jwt.service.js';
 import { RateLimiterService } from '../security/rate-limiter.service.js';
@@ -46,6 +47,7 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly rateLimiter: RateLimiterService,
     @Optional() @Inject(AUTH_CONFIG) private readonly config?: AuthConfig,
+    @Optional() private readonly metrics?: MetricsRegistry,
   ) {}
 
   async register(
@@ -213,6 +215,7 @@ export class AuthService {
 
     if (!user || user.status === 'deleted' || user.deleted_at) {
       logger.info({ email: dto.email }, 'Login attempted for non-existent user');
+      this.metrics?.loginFailuresTotal.inc({ reason: 'invalid_credentials' });
       // Constant-time dummy hash to resist timing-based account enumeration
       await this.hasher.hashDummy();
       throw new UnauthorizedError('Invalid email or password');
@@ -221,11 +224,13 @@ export class AuthService {
     // 2. Pre-flight account lockout check (prevents executing expensive Argon2 on locked accounts)
     if (user.status === 'locked' && user.locked_until && new Date(user.locked_until) > new Date()) {
       logger.warn({ email: dto.email, userId: user.id }, 'Login attempted on locked user account');
+      this.metrics?.loginFailuresTotal.inc({ reason: 'locked' });
       throw new UnauthorizedError('Account is temporarily locked due to too many failed attempts');
     }
 
     const passwordMatches = await this.hasher.verify(user.password_hash, dto.password);
     if (!passwordMatches) {
+      this.metrics?.loginFailuresTotal.inc({ reason: 'invalid_credentials' });
       logger.info({ email: dto.email, userId: user.id }, 'Invalid password supplied');
       const lockoutRes = await this.userRepository.recordFailedLogin(
         user.id,
