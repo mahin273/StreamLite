@@ -397,6 +397,265 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # ============================================================================
+  # Application Microservices (--profile app)
+  # ============================================================================
+  auth:
+    build:
+      context: ..
+      dockerfile: services/auth/Dockerfile
+    container_name: streamlite-auth
+    profiles: ["app"]
+    depends_on:
+      postgres-auth:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      UV_THREADPOOL_SIZE: "8"
+      AUTH_PORT: "3001"
+      AUTH_DB_URL: postgres://auth:${POSTGRES_PASSWORD:-10273}@postgres-auth:5432/auth_db
+      REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  catalog:
+    build:
+      context: ..
+      dockerfile: services/catalog/Dockerfile
+    container_name: streamlite-catalog
+    profiles: ["app"]
+    depends_on:
+      postgres-catalog:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      CATALOG_HTTP_PORT: "3002"
+      CATALOG_GRPC_URL: "0.0.0.0:50052"
+      CATALOG_DB_URL: postgres://catalog:${POSTGRES_PASSWORD:-10273}@postgres-catalog:5432/catalog_db
+      AUTH_JWKS_URL: http://auth:3001/.well-known/jwks.json
+      KAFKA_BROKERS: redpanda:9092
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:${S3_PORT:-8333}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  upload:
+    build:
+      context: ..
+      dockerfile: services/upload/Dockerfile
+    container_name: streamlite-upload
+    profiles: ["app"]
+    depends_on:
+      postgres-upload:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      UPLOAD_HTTP_PORT: "3003"
+      UPLOAD_DB_URL: postgres://upload:${POSTGRES_PASSWORD:-10273}@postgres-upload:5432/upload_db
+      CATALOG_GRPC_URL: catalog:50052
+      AUTH_JWKS_URL: http://auth:3001/.well-known/jwks.json
+      KAFKA_BROKERS: redpanda:9092
+      S3_ENDPOINT: http://s3:8333
+      S3_PUBLIC_ENDPOINT: http://localhost:${S3_PORT:-8333}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3003/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  streaming:
+    build:
+      context: ..
+      dockerfile: services/streaming/Dockerfile
+    container_name: streamlite-streaming
+    profiles: ["app"]
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      STREAMING_HTTP_PORT: "3004"
+      REDIS_URL: redis://redis:6379
+      CATALOG_GRPC_URL: catalog:50052
+      WATCH_GRPC_URL: watch-history:50055
+      AUTH_JWKS_URL: http://auth:3001/.well-known/jwks.json
+      MEDIA_BASE_URL: ${MEDIA_BASE_URL:-http://localhost:8090}
+      MEDIA_SECRET: ${MEDIA_SECRET:-dev_media_edge_signing_secret_key_32}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3004/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  watch-history:
+    build:
+      context: ..
+      dockerfile: services/watch-history/Dockerfile
+    container_name: streamlite-watch-history
+    profiles: ["app"]
+    depends_on:
+      postgres-watch:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      WATCH_HTTP_PORT: "3005"
+      WATCH_GRPC_URL: "0.0.0.0:50055"
+      CATALOG_GRPC_URL: catalog:50052
+      WATCH_DB_URL: postgres://watch:${POSTGRES_PASSWORD:-10273}@postgres-watch:5432/watch_db
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: redpanda:9092
+      AUTH_JWKS_URL: http://auth:3001/.well-known/jwks.json
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3005/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  recommendation:
+    build:
+      context: ..
+      dockerfile: services/recommendation/Dockerfile
+    container_name: streamlite-recommendation
+    profiles: ["app"]
+    depends_on:
+      postgres-reco:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      RECO_HTTP_PORT: "3006"
+      RECO_DB_URL: postgres://reco:${POSTGRES_PASSWORD:-10273}@postgres-reco:5432/reco_db
+      REDIS_URL: redis://redis:6379
+      KAFKA_BROKERS: redpanda:9092
+      AUTH_JWKS_URL: http://auth:3001/.well-known/jwks.json
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3006/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  transcoder:
+    build:
+      context: ..
+      dockerfile: services/transcoder/Dockerfile
+    container_name: streamlite-transcoder
+    profiles: ["app"]
+    depends_on:
+      postgres-transcoder:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+      s3:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=256"
+      TRANSCODER_HTTP_PORT: "3007"
+      TRANSCODER_DB_URL: postgres://transcoder:${POSTGRES_PASSWORD:-10273}@postgres-transcoder:5432/transcoder_db
+      KAFKA_BROKERS: redpanda:9092
+      S3_ENDPOINT: http://s3:8333
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-http://otel-collector:4318}
+    volumes:
+      - transcoder_scratch:/scratch
+    user: "10001:10001"
+    read_only: true
+    tmpfs: ["/tmp:size=64m"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1536m
+    networks: ["backend"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3007/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
 # ==============================================================================
 # Networks & Storage Volumes
 # ==============================================================================
@@ -431,3 +690,5 @@ volumes:
     name: streamlite-prometheus-data
   grafana_data:
     name: streamlite-grafana-data
+  transcoder_scratch:
+    name: streamlite-transcoder-scratch

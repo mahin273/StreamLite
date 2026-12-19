@@ -16,6 +16,7 @@ import { TitlesController } from './http/titles.controller.js';
 import { GenresController } from './http/genres.controller.js';
 import { VideosController } from './http/videos.controller.js';
 import { AdminTitlesController } from './http/admin-titles.controller.js';
+import { HealthController } from './http/health.controller.js';
 import { CatalogGrpcController } from './grpc/catalog.grpc.controller.js';
 
 export interface CatalogModuleOptions extends DatabaseConfig {
@@ -52,6 +53,7 @@ export class CatalogModule {
         GenresController,
         VideosController,
         AdminTitlesController,
+        HealthController,
         CatalogGrpcController,
       ],
       providers: [
