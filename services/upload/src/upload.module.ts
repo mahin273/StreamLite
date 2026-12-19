@@ -17,6 +17,7 @@ import {
 import { UploadRepository } from './store/upload.repository.js';
 import { UPLOAD_BLOB_STORAGE, UploadService } from './domain/upload.service.js';
 import { UploadsController } from './http/uploads.controller.js';
+import { HealthController } from './http/health.controller.js';
 
 export interface UploadModuleOptions extends DatabaseConfig {
   uploadConfig?: Partial<UploadConfig> | undefined;
@@ -48,7 +49,7 @@ export class UploadModule {
         AuthnModule.register(authnOptions),
         OtelMetricsModule.register({ serviceName: 'upload' }),
       ],
-      controllers: [UploadsController],
+      controllers: [UploadsController, HealthController],
       providers: [
         { provide: UPLOAD_CONFIG, useValue: config },
         { provide: UPLOAD_DB, useValue: db },

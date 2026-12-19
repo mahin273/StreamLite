@@ -1,6 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+import type pg from 'pg';
 import { OtelMetricsModule } from '@streamlite/otel';
-import { createAuthDatabase, type DatabaseConfig, AUTH_DB } from './store/database.js';
+import { createAuthDatabase, type AuthDatabase, type DatabaseConfig, AUTH_DB } from './store/database.js';
 import { AUTH_DATABASE, UserRepository } from './store/user.repository.js';
 import { Argon2Hasher } from './security/argon2-hasher.js';
 import { TokenKeyManager } from './security/token-key-manager.js';
@@ -10,6 +11,7 @@ import { AuthService } from './domain/auth.service.js';
 import { AuthController } from './http/auth.controller.js';
 import { ProfilesController } from './http/profiles.controller.js';
 import { JwksController } from './http/jwks.controller.js';
+import { HealthController } from './http/health.controller.js';
 import { JwtAuthGuard } from './security/jwt-auth.guard.js';
 import { EmailService } from './email/email.service.js';
 import { loadAuthConfig, type AuthConfig, AUTH_CONFIG } from './config.js';
@@ -22,18 +24,25 @@ export interface AuthModuleOptions extends DatabaseConfig {
 
 @Module({
   imports: [OtelMetricsModule.register({ serviceName: 'auth' })],
-  controllers: [AuthController, ProfilesController, JwksController],
+  controllers: [AuthController, ProfilesController, JwksController, HealthController],
   providers: [
     {
+      provide: 'AUTH_CONN',
+      useFactory: () => createAuthDatabase(),
+    },
+    {
       provide: AUTH_DATABASE,
-      useFactory: () => {
-        const { db } = createAuthDatabase();
-        return db;
-      },
+      useFactory: (conn: { db: AuthDatabase }) => conn.db,
+      inject: ['AUTH_CONN'],
     },
     {
       provide: AUTH_DB,
       useExisting: AUTH_DATABASE,
+    },
+    {
+      provide: 'AUTH_POOL',
+      useFactory: (conn: { pool: pg.Pool }) => conn.pool,
+      inject: ['AUTH_CONN'],
     },
     {
       provide: AUTH_CONFIG,
@@ -51,6 +60,7 @@ export interface AuthModuleOptions extends DatabaseConfig {
   exports: [
     AUTH_DATABASE,
     AUTH_DB,
+    'AUTH_POOL',
     AUTH_CONFIG,
     UserRepository,
     Argon2Hasher,
@@ -69,7 +79,7 @@ export class AuthModule {
 
     return {
       module: AuthModule,
-      controllers: [AuthController, ProfilesController, JwksController],
+      controllers: [AuthController, ProfilesController, JwksController, HealthController],
       providers: [
         {
           provide: AUTH_DATABASE,

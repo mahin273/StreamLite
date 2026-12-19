@@ -13,6 +13,7 @@ import { VideoUploadedConsumer } from './events/video-uploaded.consumer.js';
 import { JOB_PROCESSOR, type JobProcessor } from './worker/job-processor.port.js';
 import { FfmpegJobProcessor, TRANSCODER_BLOB_STORAGE } from './worker/ffmpeg-job.processor.js';
 import { TranscoderWorker } from './worker/transcoder-worker.js';
+import { HealthController } from './http/health.controller.js';
 
 export interface TranscoderModuleOptions extends DatabaseConfig {
   transcoderConfig?: Partial<TranscoderConfig> | undefined;
@@ -34,6 +35,7 @@ export class TranscoderModule {
     return {
       module: TranscoderModule,
       imports: [OtelMetricsModule.register({ serviceName: 'transcoder' })],
+      controllers: [HealthController],
       providers: [
         { provide: TRANSCODER_CONFIG, useValue: config },
         { provide: TRANSCODER_DB, useValue: db },
