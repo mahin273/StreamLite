@@ -245,10 +245,11 @@ export class LibraryClient {
   }
 
   async getGenres(signal?: AbortSignal): Promise<string[]> {
-    return this.requestJson<string[]>('/genres', {
+    const res = await this.requestJson<{ genres: string[] }>('/genres', {
       method: 'GET',
       ...(signal ? { signal } : {}),
     });
+    return res.genres;
   }
 
   async searchTitles(q: string, limit = 24, signal?: AbortSignal): Promise<CatalogTitleItem[]> {
