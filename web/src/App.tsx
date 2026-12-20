@@ -8,6 +8,7 @@ import {
   Routes,
   useNavigate,
 } from 'react-router-dom';
+import { Footer } from './components/Footer.js';
 import { LogoutIcon, SearchIcon, ShieldIcon, UploadIcon } from './components/Icons.js';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { getAvatarTheme } from './lib/ui-helpers.js';
@@ -59,8 +60,11 @@ function TopBar() {
                 <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
                   Home
                 </NavLink>
-                <NavLink to="/search" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-                  Browse
+                <NavLink to="/search?type=movie" className={() => 'nav-link'}>
+                  Movies
+                </NavLink>
+                <NavLink to="/search?type=series" className={() => 'nav-link'}>
+                  Series
                 </NavLink>
                 <NavLink to="/list" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
                   My List
@@ -321,6 +325,7 @@ export function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <Footer />
       </AuthProvider>
     </BrowserRouter>
   );

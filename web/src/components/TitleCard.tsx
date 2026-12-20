@@ -12,6 +12,8 @@ interface TitleCardProps {
   badge?: string | undefined;
   footer?: ReactNode | undefined;
   inCarousel?: boolean | undefined;
+  variant?: 'portrait' | 'landscape' | undefined;
+  rank?: number | undefined;
 }
 
 export function TitleCard({
@@ -22,17 +24,31 @@ export function TitleCard({
   badge,
   footer,
   inCarousel = false,
+  variant = 'portrait',
+  rank,
 }: TitleCardProps) {
-  const posterUrl = buildPosterUrl(title.posterKey);
+  const assetKey =
+    variant === 'landscape'
+      ? title.backdropKey ?? title.posterKey
+      : title.posterKey;
+  const posterUrl = buildPosterUrl(assetKey);
   const destination = href ?? `/title/${encodeURIComponent(title.slug)}`;
   const clampedProgress =
     progressRatio !== undefined ? Math.max(0, Math.min(1, progressRatio)) : undefined;
 
-  return (
-    <article className={inCarousel ? 'title-card carousel-item' : 'title-card'}>
+  const isPortrait = variant === 'portrait';
+  const frameClass = isPortrait ? 'poster-frame poster-frame-portrait' : 'poster-frame';
+  const carouselClass = isPortrait
+    ? rank !== undefined
+      ? 'carousel-item-ranked'
+      : 'carousel-item-portrait'
+    : 'carousel-item';
+
+  const cardInner = (
+    <article className={inCarousel && rank === undefined ? `title-card ${carouselClass}` : 'title-card'}>
       <Link to={destination} className="title-card-link">
         <div
-          className="poster-frame"
+          className={frameClass}
           style={posterUrl ? undefined : { background: getCardBackdropGradient(title.name) }}
         >
           {posterUrl ? (
@@ -74,4 +90,17 @@ export function TitleCard({
       {footer ? <div className="title-card-footer">{footer}</div> : null}
     </article>
   );
+
+  if (rank !== undefined) {
+    return (
+      <div className="ranked-card-slot">
+        <span className="ranked-card-num" aria-hidden="true">
+          {rank}
+        </span>
+        {cardInner}
+      </div>
+    );
+  }
+
+  return cardInner;
 }

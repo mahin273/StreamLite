@@ -16,6 +16,8 @@ import { formatDuration } from '../lib/player-state.js';
 import { buildWatchHref, selectHeroTitle } from '../lib/ui-helpers.js';
 import { useAuth } from '../context/AuthContext.js';
 
+type QuickCategory = 'all' | 'movie' | 'series';
+
 export function HomePage() {
   const { playbackClient, libraryClient } = useAuth();
 
@@ -23,10 +25,12 @@ export function HomePage() {
   const [recRows, setRecRows] = useState<HydratedHomeRow[]>([]);
   const [catalogTitles, setCatalogTitles] = useState<CatalogTitleItem[]>([]);
   const [titleMap, setTitleMap] = useState<Map<string, CatalogTitleItem>>(new Map());
-  const [heroTitle, setHeroTitle] = useState<CatalogTitleItem | null>(null);
-  const [heroPlayHref, setHeroPlayHref] = useState<string>('/');
+  const [heroSlides, setHeroSlides] = useState<CatalogTitleItem[]>([]);
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [playHrefMap, setPlayHrefMap] = useState<Map<string, string>>(new Map());
   const [myListIds, setMyListIds] = useState<Set<string>>(new Set());
   const [togglingHeroList, setTogglingHeroList] = useState(false);
+  const [quickCat, setQuickCat] = useState<QuickCategory>('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,16 +82,24 @@ export function HomePage() {
           }
         }
 
-        const pickedHero = selectHeroTitle(browse);
-        let playTarget = pickedHero ? `/title/${encodeURIComponent(pickedHero.slug)}` : '/';
+        const lead = selectHeroTitle(browse);
+        const orderedSlides = lead
+          ? [lead, ...browse.filter((t) => t.id !== lead.id)].slice(0, 4)
+          : [];
 
-        if (pickedHero) {
-          const detail = await playbackClient.getTitleBySlug(pickedHero.slug).catch(() => null);
-          const readyVideo = detail?.videos?.find((v) => v.status.toUpperCase() === 'READY');
-          if (readyVideo) {
-            playTarget = buildWatchHref(readyVideo.id, pickedHero.id);
-          }
-        }
+        const hrefs = new Map<string, string>();
+        await Promise.all(
+          orderedSlides.map(async (slide) => {
+            const detail = await playbackClient.getTitleBySlug(slide.slug).catch(() => null);
+            const readyVideo = detail?.videos?.find((v) => v.status.toUpperCase() === 'READY');
+            hrefs.set(
+              slide.id,
+              readyVideo
+                ? buildWatchHref(readyVideo.id, slide.id)
+                : `/title/${encodeURIComponent(slide.slug)}`,
+            );
+          }),
+        );
 
         if (!active) {
           return;
@@ -98,8 +110,8 @@ export function HomePage() {
         setContinueItems(cw.filter((item) => map.has(item.titleId)));
         setRecRows(hydrateHomeRows(recs.rows, map));
         setCatalogTitles(browse);
-        setHeroTitle(pickedHero);
-        setHeroPlayHref(playTarget);
+        setHeroSlides(orderedSlides);
+        setPlayHrefMap(hrefs);
       } finally {
         if (active) {
           setLoading(false);
@@ -149,74 +161,133 @@ export function HomePage() {
     return <HomeSkeleton />;
   }
 
-  return (
-    <div className="page-shell">
-      {error ? (
-        <div className="alert-error">
-          <p>{error}</p>
-        </div>
-      ) : null}
+  const filteredCatalog =
+    quickCat === 'all' ? catalogTitles : catalogTitles.filter((t) => t.type === quickCat);
 
-      {heroTitle ? (
+  return (
+    <div>
+      {heroSlides.length > 0 ? (
         <HeroBillboard
-          title={heroTitle}
-          playHref={heroPlayHref}
-          inMyList={myListIds.has(heroTitle.id)}
+          slides={heroSlides}
+          activeIndex={heroIndex}
+          playHrefMap={playHrefMap}
+          myListIds={myListIds}
           togglingList={togglingHeroList}
+          onSelectSlide={setHeroIndex}
           onToggleMyList={(id) => void handleToggleHeroList(id)}
         />
       ) : null}
 
-      {continueItems.length > 0 ? (
-        <MediaRow title="Continue Watching" actionLabel="View History" actionTo="/history">
-          {continueItems.map((item) => {
-            const title = titleMap.get(item.titleId);
-            if (!title) {
-              return null;
-            }
-            const targetVideoId = item.nextEpisode?.videoId ?? item.videoId;
-            const ratio = item.durationSec > 0 ? item.positionSec / item.durationSec : 0;
-            const sub = item.nextEpisode
-              ? `Up next: S${item.nextEpisode.seasonNumber}E${item.nextEpisode.episodeNumber}`
-              : `Resume at ${formatDuration(item.positionSec)}`;
-            return (
-              <TitleCard
-                key={`${item.titleId}:${item.videoId}`}
-                title={title}
-                inCarousel
-                href={buildWatchHref(targetVideoId, title.id)}
-                subtitle={sub}
-                progressRatio={item.nextEpisode ? undefined : ratio}
-                badge={item.nextEpisode ? 'NEXT EP' : 'RESUME'}
-              />
-            );
-          })}
-        </MediaRow>
-      ) : null}
-
-      {recRows.map((row) => (
-        <MediaRow key={row.key} title={row.title}>
-          {row.cards.map((title) => (
-            <TitleCard key={title.id} title={title} inCarousel />
-          ))}
-        </MediaRow>
-      ))}
-
-      <MediaRow title="All Published Titles" actionLabel="Browse & Filter" actionTo="/search">
-        {catalogTitles.length === 0 ? (
-          <div className="card" style={{ minWidth: '340px' }}>
-            <p style={{ margin: 0, color: 'var(--muted)' }}>
-              No published titles found yet. Creators can upload and publish titles in{' '}
-              <Link to="/studio" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
-                Creator Studio
-              </Link>
-              .
-            </p>
+      <div className="page-shell" style={{ paddingTop: '1.25rem' }}>
+        {error ? (
+          <div className="alert-error">
+            <p>{error}</p>
           </div>
-        ) : (
-          catalogTitles.map((title) => <TitleCard key={title.id} title={title} inCarousel />)
-        )}
-      </MediaRow>
+        ) : null}
+
+        {continueItems.length > 0 ? (
+          <MediaRow title="Continue Watching" actionLabel="Watch History" actionTo="/history">
+            {continueItems.map((item) => {
+              const title = titleMap.get(item.titleId);
+              if (!title) {
+                return null;
+              }
+              const targetVideoId = item.nextEpisode?.videoId ?? item.videoId;
+              const ratio = item.durationSec > 0 ? item.positionSec / item.durationSec : 0;
+              const sub = item.nextEpisode
+                ? `Up next: S${item.nextEpisode.seasonNumber}E${item.nextEpisode.episodeNumber}`
+                : `Resume at ${formatDuration(item.positionSec)}`;
+              return (
+                <TitleCard
+                  key={`${item.titleId}:${item.videoId}`}
+                  title={title}
+                  inCarousel
+                  variant="landscape"
+                  href={buildWatchHref(targetVideoId, title.id)}
+                  subtitle={sub}
+                  progressRatio={item.nextEpisode ? undefined : ratio}
+                  badge={item.nextEpisode ? 'NEXT EP' : 'RESUME'}
+                />
+              );
+            })}
+          </MediaRow>
+        ) : null}
+
+        {recRows.map((row) => {
+          const isTrending = row.key === 'trending';
+          return (
+            <MediaRow key={row.key} title={isTrending ? 'Top 10 Trending Now' : row.title}>
+              {row.cards.map((title, idx) => (
+                <TitleCard
+                  key={title.id}
+                  title={title}
+                  inCarousel
+                  variant="portrait"
+                  rank={isTrending ? idx + 1 : undefined}
+                />
+              ))}
+            </MediaRow>
+          );
+        })}
+
+        <section className="row-section">
+          <div className="row-header" style={{ flexWrap: 'wrap', gap: '0.85rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+              <h2>Browse Collection</h2>
+              <div className="prime-segment-tabs" role="tablist" aria-label="Filter collection">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={quickCat === 'all'}
+                  className={quickCat === 'all' ? 'prime-tab active' : 'prime-tab'}
+                  onClick={() => setQuickCat('all')}
+                >
+                  All
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={quickCat === 'movie'}
+                  className={quickCat === 'movie' ? 'prime-tab active' : 'prime-tab'}
+                  onClick={() => setQuickCat('movie')}
+                >
+                  Movies
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={quickCat === 'series'}
+                  className={quickCat === 'series' ? 'prime-tab active' : 'prime-tab'}
+                  onClick={() => setQuickCat('series')}
+                >
+                  Series
+                </button>
+              </div>
+            </div>
+            <Link to="/search" className="row-link">
+              All Filters &amp; Search &rarr;
+            </Link>
+          </div>
+
+          {filteredCatalog.length === 0 ? (
+            <div className="card">
+              <p style={{ margin: 0, color: 'var(--muted)' }}>
+                No published titles in this category yet. Creators can upload titles in{' '}
+                <Link to="/studio" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
+                  Creator Studio
+                </Link>
+                .
+              </p>
+            </div>
+          ) : (
+            <div className="carousel-track">
+              {filteredCatalog.map((title) => (
+                <TitleCard key={title.id} title={title} inCarousel variant="portrait" />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
