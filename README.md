@@ -18,6 +18,7 @@ Designed from first principles to run completely locally on zero-cost, container
 
 ## Table of Contents
 
+- [Product Tour](#product-tour)
 - [System Architecture](#system-architecture)
 - [Key Features & Capabilities](#key-features--capabilities)
 - [Core Engineering Decisions](#core-engineering-decisions)
@@ -27,6 +28,27 @@ Designed from first principles to run completely locally on zero-cost, container
 - [Development Workflows](#development-workflows)
 - [Security & Reliability Guarantees](#security--reliability-guarantees)
 - [License](#license)
+
+---
+
+## Product Tour
+
+### Public Landing & Household Profiles
+
+| Apple TV+ × Netflix Hero Stage | Dark Glass Bento Grid | Household Profile Picker (`18+` / `Kids`) |
+| :---: | :---: | :---: |
+| ![Landing Hero](docs/screenshots/landing-hero.png) | ![Landing Bento Grid](docs/screenshots/landing-bento.png) | ![Profile Gallery](docs/screenshots/profiles.png) |
+
+### Signed-In Catalog & Discovery
+
+| Full-Bleed Hero & Continue Watching (`16:9`) | Top 10 Trending Now (`2:3` Posters) | Series Detail & Episode Guide |
+| :---: | :---: | :---: |
+| ![Home Hero Billboard](docs/screenshots/home-hero.png) | ![Top 10 Trending Now](docs/screenshots/home-top10.png) | ![Title Detail & Episodes](docs/screenshots/title-detail.png) |
+
+### Signed Adaptive HLS Playback (`hls.js` + Nginx `secure_link`)
+
+![Adaptive HLS Video Player](docs/screenshots/watch-player.png)
+*Expiring Nginx `secure_link` stream (`master.m3u8` -> `720p` / `480p`), ABR quality switcher, Redis concurrent stream slot heartbeat (`15s`), and seamless Next Episode handoff.*
 
 ---
 
@@ -211,8 +233,8 @@ StreamLite/
 │   └── recommendation/               # Time-decayed trending & worker_threads cosine similarity
 │
 ├── e2e/                              # Cross-service E2E journey & chaos verification suite
-├── web/                              # Client application (React + Vite + hls.js player MVP)
-├── docs/                             # Operational runbook and Architecture Decision Records (ADRs)
+├── web/                              # Client application (React + Vite + hls.js streaming UI)
+├── docs/                             # Runbook, Architecture Decision Records (ADRs), and screenshots
 ├── scripts/                          # Automation runners (e2e.sh)
 ├── proto/                            # Protocol Buffer contract definitions & buf.yaml
 ├── deploy/                           # Docker Compose + Traefik, Nginx, OTel, Prometheus, Grafana
