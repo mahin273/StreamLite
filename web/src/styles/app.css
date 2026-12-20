@@ -666,15 +666,11 @@ h3 {
   line-height: 0.84;
   letter-spacing: -0.06em;
   color: rgba(11, 13, 19, 0.9);
-  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.45);
+  -webkit-text-stroke: 2.5px rgba(255, 255, 255, 0.58);
   user-select: none;
   flex-shrink: 0;
   margin-right: -0.45rem;
   z-index: 2;
-}
-
-.poster-frame-portrait {
-  aspect-ratio: 2 / 3;
 }
 
 .grid-cards {
@@ -714,6 +710,10 @@ h3 {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+}
+
+.poster-frame-portrait {
+  aspect-ratio: 2 / 3;
 }
 
 .poster-frame img {
