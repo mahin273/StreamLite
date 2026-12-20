@@ -1,0 +1,90 @@
+name: Load Benchmark (k6)
+
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: Scenario to execute (all, login, playback, segments, progress)
+        required: true
+        default: all
+        type: choice
+        options:
+          - all
+          - login
+          - playback
+          - segments
+          - progress
+      duration:
+        description: Duration per scenario
+        required: true
+        default: 10s
+
+permissions:
+  contents: read
+
+jobs:
+  k6-benchmark:
+    name: Run k6 Benchmark Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies & build services
+        run: |
+          npm ci
+          npm run build
+
+      - name: Prepare environment & seed demo media/data
+        run: |
+          cp -n .env.example .env
+          ./scripts/seed.sh
+
+      - name: Boot core services and run k6 scenarios
+        env:
+          S3_ENDPOINT: http://localhost:8333
+          S3_INTERNAL_ENDPOINT: http://localhost:8333
+          S3_PUBLIC_ENDPOINT: http://localhost:8333
+          REDIS_URL: redis://localhost:6379
+          KAFKA_BROKERS: localhost:19092
+          UV_THREADPOOL_SIZE: '16'
+          RATE_LIMIT_LOGIN_POINTS: '5000'
+          MAX_CONCURRENT_STREAMS: '100'
+          CATALOG_GRPC_URL: 127.0.0.1:50052
+          WATCH_GRPC_URL: 127.0.0.1:50055
+          JWKS_URL: http://127.0.0.1:3001/.well-known/jwks.json
+          SCENARIO_DURATION: ${{ github.event.inputs.duration || '10s' }}
+        run: |
+          set -a && source .env && set +a
+          PIDS=()
+          cleanup() { for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done; wait 2>/dev/null || true; }
+          trap cleanup EXIT
+          node services/auth/dist/main.js >/tmp/bench-auth.log 2>&1 & PIDS+=($!)
+          CATALOG_GRPC_URL="0.0.0.0:50052" node services/catalog/dist/main.js >/tmp/bench-catalog.log 2>&1 & PIDS+=($!)
+          WATCH_GRPC_URL="0.0.0.0:50055" node services/watch-history/dist/main.js >/tmp/bench-watch.log 2>&1 & PIDS+=($!)
+          node services/streaming/dist/main.js >/tmp/bench-streaming.log 2>&1 & PIDS+=($!)
+          for port in 3001 3002 3004 3005; do
+            for _ in $(seq 1 40); do
+              if curl -fsS "http://127.0.0.1:${port}/healthz" >/dev/null 2>&1; then break; fi
+              sleep 0.5
+            done
+            curl -fsS "http://127.0.0.1:${port}/healthz" >/dev/null
+          done
+          ./scripts/run-loadtest.sh "${{ github.event.inputs.scenario || 'all' }}"
+
+      - name: Upload k6 benchmark summaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-benchmark-summaries
+          path: loadtest/results/*.summary.json
+          if-no-files-found: error
+
+      - name: Teardown Compose containers
+        if: always()
+        run: docker compose --env-file .env -f deploy/docker-compose.yml --profile core down -v
