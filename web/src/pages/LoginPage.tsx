@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiRequestError } from '../lib/api-error.js';
 import { useAuth } from '../context/AuthContext.js';
 
@@ -69,6 +69,28 @@ export function LoginPage() {
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
         </form>
+
+        <div
+          style={{
+            marginTop: '1.1rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '0.5rem',
+            fontSize: '0.88rem',
+            color: 'var(--muted)',
+          }}
+        >
+          <Link to="/signup" style={{ color: 'var(--text)' }}>
+            Create account
+          </Link>
+          <Link to="/forgot" style={{ color: 'var(--text)' }}>
+            Forgot password?
+          </Link>
+          <Link to="/verify" style={{ color: 'var(--text)' }}>
+            Verify email
+          </Link>
+        </div>
       </div>
     </div>
   );

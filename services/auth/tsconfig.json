@@ -5,6 +5,7 @@
     "rootDir": "./src"
   },
   "references": [
+    { "path": "../../packages/authn" },
     { "path": "../../packages/contracts" },
     { "path": "../../packages/events" },
     { "path": "../../packages/http" },

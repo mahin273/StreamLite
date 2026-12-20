@@ -1,0 +1,16 @@
+.git
+.env
+.env.*
+!.env.example
+node_modules
+**/node_modules
+**/dist
+**/dist-test
+**/dist-e2e
+*.tsbuildinfo
+**/*.tsbuildinfo
+LearningDocs_*
+coverage
+*.log
+tmp
+scratch

@@ -1,6 +1,6 @@
 COMPOSE_FILE := deploy/docker-compose.yml
 
-.PHONY: up down down-v up-obs down-obs restart ps logs migrate build lint typecheck test e2e fetch-media seed openapi openapi-lint clean
+.PHONY: up down down-v up-obs down-obs up-app down-app restart ps logs migrate build lint typecheck test e2e fetch-media seed openapi openapi-lint clean
 
 up:
 	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core up -d --wait
@@ -16,6 +16,12 @@ up-obs:
 
 down-obs:
 	docker compose --env-file .env -f $(COMPOSE_FILE) --profile obs down
+
+up-app:
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core --profile app up -d --build --wait
+
+down-app:
+	docker compose --env-file .env -f $(COMPOSE_FILE) --profile app down
 
 restart: down up
 
