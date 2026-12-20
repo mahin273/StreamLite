@@ -60,8 +60,11 @@ function TopBar() {
                 <NavLink to="/" end className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
                   Home
                 </NavLink>
-                <NavLink to="/search" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-                  Browse
+                <NavLink to="/search?type=movie" className={() => 'nav-link'}>
+                  Movies
+                </NavLink>
+                <NavLink to="/search?type=series" className={() => 'nav-link'}>
+                  Series
                 </NavLink>
                 <NavLink to="/list" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
                   My List

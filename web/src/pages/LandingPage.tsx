@@ -58,7 +58,7 @@ export function LandingPage() {
         <div className="landing-hero-scrim" aria-hidden="true" />
 
         <div className="landing-hero-inner">
-          <span className="hero-badge" style={{ marginBottom: '1.1rem', display: 'inline-block' }}>
+          <span className="prime-included-pill" style={{ marginBottom: '1.1rem', display: 'inline-block' }}>
             STREAMLITE CINEMA
           </span>
           <h1 className="landing-headline">
@@ -70,7 +70,7 @@ export function LandingPage() {
           </p>
 
           <div className="hero-actions" style={{ justifyContent: 'center' }}>
-            <Link to="/signup" className="btn btn-hero-play">
+            <Link to="/signup" className="btn btn-apple-play">
               <PlayIcon size={18} />
               <span>Start Watching Free</span>
             </Link>

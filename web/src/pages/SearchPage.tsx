@@ -10,10 +10,13 @@ export function SearchPage() {
   const { libraryClient } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialQuery = searchParams.get('q') ?? '';
+  const paramType = searchParams.get('type');
+  const initialType: '' | 'movie' | 'series' =
+    paramType === 'movie' || paramType === 'series' ? paramType : '';
 
   const [queryText, setQueryText] = useState(initialQuery);
   const [genre, setGenre] = useState('');
-  const [type, setType] = useState<'' | 'movie' | 'series'>('');
+  const [type, setType] = useState<'' | 'movie' | 'series'>(initialType);
   const [year, setYear] = useState('');
   const [sort, setSort] = useState<'newest' | 'year' | 'name'>('newest');
 
@@ -27,6 +30,10 @@ export function SearchPage() {
   useEffect(() => {
     setQueryText(initialQuery);
   }, [initialQuery]);
+
+  useEffect(() => {
+    setType(initialType);
+  }, [initialType]);
 
   useEffect(() => {
     const controller = new AbortController();
