@@ -15,6 +15,7 @@ import { AccountPage } from './pages/AccountPage.js';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.js';
 import { HistoryPage } from './pages/HistoryPage.js';
 import { HomePage } from './pages/HomePage.js';
+import { LandingPage } from './pages/LandingPage.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { MyListPage } from './pages/MyListPage.js';
 import { ProfilesPage } from './pages/ProfilesPage.js';
@@ -145,6 +146,28 @@ function TopBar() {
   );
 }
 
+function RootHomeOrLanding() {
+  const { initializing, isAuthenticated, hasProfile } = useAuth();
+
+  if (initializing) {
+    return (
+      <div className="page-shell">
+        <div className="skeleton skeleton-hero" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LandingPage />;
+  }
+
+  if (!hasProfile) {
+    return <Navigate to="/profiles" replace />;
+  }
+
+  return <HomePage />;
+}
+
 function RequireProfileRoute({ children }: { children: ReactNode }) {
   const { initializing, isAuthenticated, hasProfile } = useAuth();
 
@@ -255,14 +278,7 @@ export function App() {
             }
           />
 
-          <Route
-            path="/"
-            element={
-              <RequireProfileRoute>
-                <HomePage />
-              </RequireProfileRoute>
-            }
-          />
+          <Route path="/" element={<RootHomeOrLanding />} />
           <Route
             path="/search"
             element={
