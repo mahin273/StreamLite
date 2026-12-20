@@ -30,7 +30,7 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="page-shell">
+    <div className="auth-backdrop">
       <div className="card auth-card">
         <h1 style={{ marginTop: 0 }}>Reset Password</h1>
 

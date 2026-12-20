@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PlusIcon, TrashIcon } from '../components/Icons.js';
 import { ApiRequestError } from '../lib/api-error.js';
 import type { ProfileSummary } from '../lib/auth-client.js';
+import { getAvatarTheme } from '../lib/ui-helpers.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export function ProfilesPage() {
@@ -10,9 +12,11 @@ export function ProfilesPage() {
 
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const [manageMode, setManageMode] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectingId, setSelectingId] = useState<string | null>(null);
 
+  const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newIsKids, setNewIsKids] = useState(false);
   const [newAgeLimit, setNewAgeLimit] = useState(18);
@@ -79,6 +83,7 @@ export function ProfilesPage() {
       setNewName('');
       setNewIsKids(false);
       setNewAgeLimit(18);
+      setShowAddForm(false);
       await loadProfiles();
     } catch (err) {
       setError(err instanceof ApiRequestError ? err.detail : 'Failed to create profile');
@@ -131,146 +136,199 @@ export function ProfilesPage() {
 
   return (
     <div className="page-shell">
-      <h1>Who&apos;s Watching?</h1>
-      <p style={{ color: 'var(--muted)' }}>
-        Picking a profile exchanges an account JWT for a profile-scoped JWT carrying <code>pid</code>{' '}
-        and <code>age</code> claims. Up to 5 profiles per account.
-      </p>
+      <div className="profiles-stage">
+        <h1 style={{ fontSize: 'clamp(1.85rem, 3vw, 2.5rem)', marginBottom: '0.4rem' }}>
+          Who&apos;s Watching?
+        </h1>
+        <p style={{ color: 'var(--muted)', marginTop: 0 }}>
+          Choose a profile to mint a maturity-enforced <code>pid + age</code> JWT.
+        </p>
 
-      {error ? (
-        <div className="alert-error">
-          <p>{error}</p>
-        </div>
-      ) : null}
+        {error ? (
+          <div className="alert-error" style={{ textAlign: 'left', maxWidth: '620px', margin: '1rem auto' }}>
+            <p>{error}</p>
+          </div>
+        ) : null}
 
-      {loading ? (
-        <p style={{ color: 'var(--muted)' }}>Loading profiles...</p>
-      ) : (
-        <div className="grid-cards">
-          {profiles.map((prof) => (
-            <div key={prof.id} className="card" style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-              {editingId === prof.id ? (
-                <form onSubmit={(e) => void handleSaveEdit(e)}>
-                  <div className="form-group">
-                    <label htmlFor={`edit-name-${prof.id}`}>Name</label>
-                    <input
-                      id={`edit-name-${prof.id}`}
-                      type="text"
-                      required
-                      maxLength={32}
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                    />
-                  </div>
-                  <div className="form-group">
-                    <label htmlFor={`edit-age-${prof.id}`}>Age Limit (0–18)</label>
-                    <input
-                      id={`edit-age-${prof.id}`}
-                      type="number"
-                      min={0}
-                      max={editIsKids ? 12 : 18}
-                      value={editIsKids ? Math.min(editAgeLimit, 12) : editAgeLimit}
-                      onChange={(e) => setEditAgeLimit(Number(e.target.value))}
-                    />
-                  </div>
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.85rem' }}>
-                    <input
-                      type="checkbox"
-                      checked={editIsKids}
-                      onChange={(e) => setEditIsKids(e.target.checked)}
-                    />
-                    Kids Profile (capped at 12+)
-                  </label>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
-                    <button type="submit" className="btn btn-primary">
-                      Save
-                    </button>
-                    <button type="button" className="btn" onClick={() => setEditingId(null)}>
-                      Cancel
-                    </button>
-                  </div>
-                </form>
-              ) : (
-                <>
+        {loading ? (
+          <div className="profiles-gallery">
+            {Array.from({ length: 3 }, (_, idx) => (
+              <div key={idx} className="skeleton" style={{ width: '140px', height: '140px', borderRadius: '18px' }} />
+            ))}
+          </div>
+        ) : (
+          <div className="profiles-gallery">
+            {profiles.map((prof) => {
+              const avatar = getAvatarTheme(prof.name, prof.isKids);
+              return (
+                <div key={prof.id} className="profile-tile">
                   <button
                     type="button"
-                    className="btn btn-primary"
-                    style={{ width: '100%', justifyContent: 'space-between' }}
+                    className="profile-avatar-btn"
+                    style={{ background: avatar.gradient }}
                     disabled={selectingId !== null}
                     onClick={() => void handleChoose(prof)}
                   >
-                    <span>{prof.name}</span>
-                    <span>{selectingId === prof.id ? 'Switching...' : 'Enter'}</span>
+                    <span>{selectingId === prof.id ? '...' : avatar.initials}</span>
                   </button>
-                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                    <span className="pill">{prof.isKids ? 'Kids Profile' : 'Standard'}</span>
-                    <span className="pill">Max Age {prof.ageLimit}+</span>
+
+                  <span className="profile-tile-name">{prof.name}</span>
+                  <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+                    <span className="pill">{prof.isKids ? 'Kids' : `${prof.ageLimit}+`}</span>
                     {activeProfile?.id === prof.id ? <span className="pill">Active</span> : null}
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', marginTop: 'auto' }}>
-                    <button type="button" className="btn" onClick={() => startEdit(prof)}>
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => void handleDelete(prof.id)}
-                      disabled={profiles.length <= 1}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          ))}
+
+                  {manageMode ? (
+                    <div style={{ display: 'flex', gap: '0.4rem', marginTop: '0.2rem' }}>
+                      <button type="button" className="btn" onClick={() => startEdit(prof)}>
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn"
+                        aria-label={`Delete ${prof.name}`}
+                        disabled={profiles.length <= 1}
+                        onClick={() => void handleDelete(prof.id)}
+                      >
+                        <TrashIcon size={14} />
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+
+            {profiles.length < 5 ? (
+              <div className="profile-tile">
+                <button
+                  type="button"
+                  className="profile-avatar-btn"
+                  style={{
+                    background: 'rgba(255, 255, 255, 0.04)',
+                    borderStyle: 'dashed',
+                    color: 'var(--muted)',
+                  }}
+                  onClick={() => setShowAddForm((prev) => !prev)}
+                >
+                  <PlusIcon size={36} />
+                </button>
+                <span className="profile-tile-name" style={{ color: 'var(--muted)' }}>
+                  Add Profile
+                </span>
+              </div>
+            ) : null}
+          </div>
+        )}
+
+        <div style={{ marginTop: '2.25rem' }}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              setManageMode((m) => !m);
+              setEditingId(null);
+            }}
+          >
+            {manageMode ? 'Done Managing' : 'Manage Profiles'}
+          </button>
         </div>
-      )}
 
-      {profiles.length < 5 ? (
-        <div className="card" style={{ marginTop: '1.75rem', maxWidth: '480px' }}>
-          <h2 style={{ marginTop: 0, fontSize: '1.1rem' }}>Add Profile</h2>
-          <form onSubmit={(e) => void handleCreate(e)}>
-            <div className="form-group">
-              <label htmlFor="new-profile-name">Profile Name</label>
-              <input
-                id="new-profile-name"
-                type="text"
-                required
-                maxLength={32}
-                placeholder="e.g. Kids Room"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-              />
-            </div>
+        {editingId ? (
+          <div className="card" style={{ margin: '2rem auto 0', maxWidth: '460px', textAlign: 'left' }}>
+            <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Edit Profile</h2>
+            <form onSubmit={(e) => void handleSaveEdit(e)}>
+              <div className="form-group">
+                <label htmlFor="edit-profile-name">Profile Name</label>
+                <input
+                  id="edit-profile-name"
+                  type="text"
+                  required
+                  maxLength={32}
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                />
+              </div>
+              <div className="form-group">
+                <label htmlFor="edit-profile-age">Max Maturity Age (0–18)</label>
+                <input
+                  id="edit-profile-age"
+                  type="number"
+                  min={0}
+                  max={editIsKids ? 12 : 18}
+                  value={editIsKids ? Math.min(editAgeLimit, 12) : editAgeLimit}
+                  onChange={(e) => setEditAgeLimit(Number(e.target.value))}
+                />
+              </div>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
+                <input
+                  type="checkbox"
+                  checked={editIsKids}
+                  onChange={(e) => setEditIsKids(e.target.checked)}
+                />
+                Kids Profile (capped at 12+)
+              </label>
+              <div style={{ display: 'flex', gap: '0.6rem' }}>
+                <button type="submit" className="btn btn-primary">
+                  Save Changes
+                </button>
+                <button type="button" className="btn" onClick={() => setEditingId(null)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : null}
 
-            <div className="form-group">
-              <label htmlFor="new-profile-age">Max Maturity Age (0–18)</label>
-              <input
-                id="new-profile-age"
-                type="number"
-                min={0}
-                max={newIsKids ? 12 : 18}
-                value={newIsKids ? Math.min(newAgeLimit, 12) : newAgeLimit}
-                onChange={(e) => setNewAgeLimit(Number(e.target.value))}
-              />
-            </div>
+        {showAddForm && profiles.length < 5 ? (
+          <div className="card" style={{ margin: '2rem auto 0', maxWidth: '460px', textAlign: 'left' }}>
+            <h2 style={{ marginTop: 0, fontSize: '1.15rem' }}>Create Profile</h2>
+            <form onSubmit={(e) => void handleCreate(e)}>
+              <div className="form-group">
+                <label htmlFor="new-profile-name">Profile Name</label>
+                <input
+                  id="new-profile-name"
+                  type="text"
+                  required
+                  maxLength={32}
+                  placeholder="e.g. Kids Room"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                />
+              </div>
 
-            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-              <input
-                type="checkbox"
-                checked={newIsKids}
-                onChange={(e) => setNewIsKids(e.target.checked)}
-              />
-              Kids Profile (max age 12+)
-            </label>
+              <div className="form-group">
+                <label htmlFor="new-profile-age">Max Maturity Age (0–18)</label>
+                <input
+                  id="new-profile-age"
+                  type="number"
+                  min={0}
+                  max={newIsKids ? 12 : 18}
+                  value={newIsKids ? Math.min(newAgeLimit, 12) : newAgeLimit}
+                  onChange={(e) => setNewAgeLimit(Number(e.target.value))}
+                />
+              </div>
 
-            <button type="submit" className="btn btn-primary" disabled={creating}>
-              {creating ? 'Creating...' : 'Create Profile'}
-            </button>
-          </form>
-        </div>
-      ) : null}
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
+                <input
+                  type="checkbox"
+                  checked={newIsKids}
+                  onChange={(e) => setNewIsKids(e.target.checked)}
+                />
+                Kids Profile (max age 12+)
+              </label>
+
+              <div style={{ display: 'flex', gap: '0.6rem' }}>
+                <button type="submit" className="btn btn-primary" disabled={creating}>
+                  {creating ? 'Creating...' : 'Create Profile'}
+                </button>
+                <button type="button" className="btn" onClick={() => setShowAddForm(false)}>
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

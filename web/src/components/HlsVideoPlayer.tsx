@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Hls from 'hls.js';
+import { buildProgressPayload } from '../lib/ui-helpers.js';
 import type { NextEpisodeInfo, PlaybackClient, PlaybackSession } from '../lib/playback-client.js';
 import {
   computeInitialSeek,
@@ -10,6 +11,8 @@ import {
 } from '../lib/player-state.js';
 
 export interface HlsVideoPlayerProps {
+  videoId: string;
+  titleId?: string | undefined;
   session: PlaybackSession;
   playbackClient: PlaybackClient;
   onSessionExpired: () => void;
@@ -19,6 +22,8 @@ export interface HlsVideoPlayerProps {
 const HEARTBEAT_INTERVAL_MS = 15_000;
 
 export function HlsVideoPlayer({
+  videoId,
+  titleId,
   session,
   playbackClient,
   onSessionExpired,
@@ -143,7 +148,25 @@ export function HlsVideoPlayer({
     return undefined;
   }, [session.manifestUrl, session.resumePositionSec, onSessionExpired]);
 
-  // 2. Heartbeat every 15s + keepalive DELETE slot release on pagehide & unmount
+  const syncProgress = useCallback(
+    (state: 'playing' | 'paused' | 'ended', keepalive = false) => {
+      if (!titleId || !videoRef.current) {
+        return;
+      }
+      const el = videoRef.current;
+      const payload = buildProgressPayload(
+        titleId,
+        videoId,
+        el.currentTime,
+        el.duration,
+        state,
+      );
+      void playbackClient.reportProgress(payload, keepalive).catch(() => {});
+    },
+    [playbackClient, titleId, videoId],
+  );
+
+  // 2. Heartbeat every 15s + progress flush + keepalive DELETE slot release on pagehide & unmount
   useEffect(() => {
     const timer = window.setInterval(() => {
       void playbackClient
@@ -154,9 +177,13 @@ export function HlsVideoPlayer({
         .catch(() => {
           setHeartbeatStatus('warning');
         });
+      if (videoRef.current && !videoRef.current.paused) {
+        syncProgress('playing');
+      }
     }, HEARTBEAT_INTERVAL_MS);
 
     const handlePageHide = () => {
+      syncProgress('paused', true);
       releaseOnce();
     };
     window.addEventListener('pagehide', handlePageHide);
@@ -164,9 +191,10 @@ export function HlsVideoPlayer({
     return () => {
       window.clearInterval(timer);
       window.removeEventListener('pagehide', handlePageHide);
+      syncProgress('paused', true);
       releaseOnce();
     };
-  }, [playbackClient, releaseOnce, session.sessionId]);
+  }, [playbackClient, releaseOnce, session.sessionId, syncProgress]);
 
   // 3. Keyboard shortcuts: Space/K play-pause, M mute, F fullscreen, ArrowLeft/Right +-10s
   useEffect(() => {
@@ -276,7 +304,9 @@ export function HlsVideoPlayer({
         playsInline
         crossOrigin="anonymous"
         onTimeUpdate={handleTimeUpdate}
+        onPause={() => syncProgress('paused')}
         onEnded={() => {
+          syncProgress('ended');
           if (session.nextEpisode) {
             setShowNextEpisodePrompt(true);
           }

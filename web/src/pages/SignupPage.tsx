@@ -34,7 +34,7 @@ export function SignupPage() {
   };
 
   return (
-    <div className="page-shell">
+    <div className="auth-backdrop">
       <div className="card auth-card">
         <h1 style={{ marginTop: 0 }}>Create Account</h1>
         <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>

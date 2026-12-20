@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { HlsVideoPlayer } from '../components/HlsVideoPlayer.js';
 import { useAuth } from '../context/AuthContext.js';
 import type { NextEpisodeInfo, PlaybackSession } from '../lib/playback-client.js';
@@ -7,9 +7,12 @@ import {
   formatPlaybackError,
   type PlaybackErrorPresentation,
 } from '../lib/player-state.js';
+import { buildWatchHref } from '../lib/ui-helpers.js';
 
 export function WatchPage() {
   const { videoId } = useParams<{ videoId: string }>();
+  const [searchParams] = useSearchParams();
+  const titleId = searchParams.get('titleId') ?? undefined;
   const navigate = useNavigate();
   const { playbackClient } = useAuth();
 
@@ -58,9 +61,9 @@ export function WatchPage() {
 
   const handleNextEpisode = useCallback(
     (next: NextEpisodeInfo) => {
-      navigate(`/watch/${next.videoId}`);
+      navigate(buildWatchHref(next.videoId, titleId));
     },
-    [navigate],
+    [navigate, titleId],
   );
 
   return (
@@ -70,21 +73,21 @@ export function WatchPage() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          marginBottom: '1rem',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          marginBottom: '1.1rem',
         }}
       >
         <Link to="/" className="btn">
-          &larr; Back to Browse
+          &larr; Back to Home
         </Link>
-        <span style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-          Shortcuts: Space / K Play&bull;Pause &bull; M Mute &bull; F Fullscreen &bull; &larr;/&rarr; 10s
+        <span className="pill">
+          Space / K Play &bull; M Mute &bull; F Fullscreen &bull; &larr;/&rarr; 10s
         </span>
       </div>
 
       {loading ? (
-        <div className="card">
-          <p style={{ margin: 0, color: 'var(--muted)' }}>Authorizing stream &amp; loading manifest...</p>
-        </div>
+        <div className="skeleton skeleton-hero" />
       ) : null}
 
       {!loading && errorInfo ? (
@@ -110,8 +113,10 @@ export function WatchPage() {
         </div>
       ) : null}
 
-      {!loading && !errorInfo && session ? (
+      {!loading && !errorInfo && session && videoId ? (
         <HlsVideoPlayer
+          videoId={videoId}
+          titleId={titleId}
           session={session}
           playbackClient={playbackClient}
           onSessionExpired={handleSessionExpired}

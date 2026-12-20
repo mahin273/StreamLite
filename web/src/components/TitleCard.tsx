@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { buildPosterUrl, type CatalogTitleItem } from '../lib/playback-client.js';
+import { getCardBackdropGradient } from '../lib/ui-helpers.js';
+import { PlayIcon } from './Icons.js';
 
 interface TitleCardProps {
   title: CatalogTitleItem;
@@ -9,6 +11,7 @@ interface TitleCardProps {
   progressRatio?: number | undefined;
   badge?: string | undefined;
   footer?: ReactNode | undefined;
+  inCarousel?: boolean | undefined;
 }
 
 export function TitleCard({
@@ -18,6 +21,7 @@ export function TitleCard({
   progressRatio,
   badge,
   footer,
+  inCarousel = false,
 }: TitleCardProps) {
   const posterUrl = buildPosterUrl(title.posterKey);
   const destination = href ?? `/title/${encodeURIComponent(title.slug)}`;
@@ -25,28 +29,30 @@ export function TitleCard({
     progressRatio !== undefined ? Math.max(0, Math.min(1, progressRatio)) : undefined;
 
   return (
-    <div className="title-card">
-      <Link to={destination} style={{ display: 'block' }}>
-        <div className="poster-frame" style={{ position: 'relative' }}>
+    <article className={inCarousel ? 'title-card carousel-item' : 'title-card'}>
+      <Link to={destination} className="title-card-link">
+        <div
+          className="poster-frame"
+          style={posterUrl ? undefined : { background: getCardBackdropGradient(title.name) }}
+        >
           {posterUrl ? (
             <img src={posterUrl} alt={title.name} loading="lazy" />
           ) : (
-            <span>{title.type.toUpperCase()}</span>
+            <div className="poster-fallback-art">
+              <span className="poster-fallback-type">{title.type.toUpperCase()}</span>
+              <span className="poster-fallback-title">{title.name}</span>
+            </div>
           )}
-          {badge ? (
-            <span
-              className="pill"
-              style={{
-                position: 'absolute',
-                top: '0.5rem',
-                left: '0.5rem',
-                background: 'rgba(11, 13, 19, 0.85)',
-                color: '#fff',
-              }}
-            >
-              {badge}
-            </span>
-          ) : null}
+
+          <div className="poster-scrim" />
+
+          <div className="poster-play-hover" aria-hidden="true">
+            <PlayIcon size={18} />
+          </div>
+
+          {badge ? <span className="poster-badge">{badge}</span> : null}
+          <span className="poster-age-badge">{title.ageRating}+</span>
+
           {clampedProgress !== undefined ? (
             <div className="progress-track">
               <div
@@ -56,15 +62,16 @@ export function TitleCard({
             </div>
           ) : null}
         </div>
+
         <div className="title-card-body">
-          <strong>{title.name}</strong>
-          <div style={{ fontSize: '0.82rem', color: 'var(--muted)' }}>
+          <strong className="title-card-name">{title.name}</strong>
+          <div className="title-card-meta">
             {subtitle ??
-              `${title.releaseYear} \u2022 ${title.ageRating}+ \u2022 ${title.genres.slice(0, 2).join(', ') || title.type}`}
+              `${title.releaseYear} \u2022 ${title.genres.slice(0, 2).join(', ') || title.type}`}
           </div>
         </div>
       </Link>
       {footer ? <div className="title-card-footer">{footer}</div> : null}
-    </div>
+    </article>
   );
 }
