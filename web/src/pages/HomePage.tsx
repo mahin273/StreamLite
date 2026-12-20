@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { HeroBillboard } from '../components/HeroBillboard.js';
+import { MediaRow } from '../components/MediaRow.js';
+import { HomeSkeleton } from '../components/Skeletons.js';
 import { TitleCard } from '../components/TitleCard.js';
 import { ApiRequestError } from '../lib/api-error.js';
 import {
@@ -10,15 +13,20 @@ import {
 } from '../lib/library-client.js';
 import type { CatalogTitleItem } from '../lib/playback-client.js';
 import { formatDuration } from '../lib/player-state.js';
+import { buildWatchHref, selectHeroTitle } from '../lib/ui-helpers.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export function HomePage() {
-  const { playbackClient, libraryClient, profile } = useAuth();
+  const { playbackClient, libraryClient } = useAuth();
 
   const [continueItems, setContinueItems] = useState<ContinueWatchingItem[]>([]);
   const [recRows, setRecRows] = useState<HydratedHomeRow[]>([]);
   const [catalogTitles, setCatalogTitles] = useState<CatalogTitleItem[]>([]);
   const [titleMap, setTitleMap] = useState<Map<string, CatalogTitleItem>>(new Map());
+  const [heroTitle, setHeroTitle] = useState<CatalogTitleItem | null>(null);
+  const [heroPlayHref, setHeroPlayHref] = useState<string>('/');
+  const [myListIds, setMyListIds] = useState<Set<string>>(new Set());
+  const [togglingHeroList, setTogglingHeroList] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,10 +36,11 @@ export function HomePage() {
 
     async function loadHome() {
       try {
-        const [cwRes, recsRes, browseRes] = await Promise.allSettled([
+        const [cwRes, recsRes, browseRes, myListRes] = await Promise.allSettled([
           libraryClient.getContinueWatching(12, controller.signal),
           libraryClient.getHomeRecs(12, controller.signal),
           playbackClient.listTitles(),
+          libraryClient.getMyList(50, undefined, controller.signal),
         ]);
 
         if (!active) {
@@ -41,6 +50,9 @@ export function HomePage() {
         const cw = cwRes.status === 'fulfilled' ? cwRes.value : [];
         const recs = recsRes.status === 'fulfilled' ? recsRes.value : { coldStart: true, rows: [] };
         const browse = browseRes.status === 'fulfilled' ? browseRes.value.items : [];
+        const listSet = new Set(
+          myListRes.status === 'fulfilled' ? myListRes.value.items.map((i) => i.titleId) : [],
+        );
 
         if (browseRes.status === 'rejected' && recsRes.status === 'rejected') {
           const reason = browseRes.reason;
@@ -66,14 +78,28 @@ export function HomePage() {
           }
         }
 
+        const pickedHero = selectHeroTitle(browse);
+        let playTarget = pickedHero ? `/title/${encodeURIComponent(pickedHero.slug)}` : '/';
+
+        if (pickedHero) {
+          const detail = await playbackClient.getTitleBySlug(pickedHero.slug).catch(() => null);
+          const readyVideo = detail?.videos?.find((v) => v.status.toUpperCase() === 'READY');
+          if (readyVideo) {
+            playTarget = buildWatchHref(readyVideo.id, pickedHero.id);
+          }
+        }
+
         if (!active) {
           return;
         }
 
         setTitleMap(map);
+        setMyListIds(listSet);
         setContinueItems(cw.filter((item) => map.has(item.titleId)));
         setRecRows(hydrateHomeRows(recs.rows, map));
         setCatalogTitles(browse);
+        setHeroTitle(pickedHero);
+        setHeroPlayHref(playTarget);
       } finally {
         if (active) {
           setLoading(false);
@@ -89,107 +115,108 @@ export function HomePage() {
     };
   }, [libraryClient, playbackClient]);
 
+  const handleToggleHeroList = async (titleId: string) => {
+    setError(null);
+    setTogglingHeroList(true);
+    const wasInList = myListIds.has(titleId);
+    setMyListIds((prev) => {
+      const next = new Set(prev);
+      if (wasInList) next.delete(titleId);
+      else next.add(titleId);
+      return next;
+    });
+
+    try {
+      if (wasInList) {
+        await libraryClient.removeFromMyList(titleId);
+      } else {
+        await libraryClient.addToMyList(titleId);
+      }
+    } catch (err) {
+      setMyListIds((prev) => {
+        const reverted = new Set(prev);
+        if (wasInList) reverted.add(titleId);
+        else reverted.delete(titleId);
+        return reverted;
+      });
+      setError(err instanceof ApiRequestError ? err.detail : 'Unable to update My List');
+    } finally {
+      setTogglingHeroList(false);
+    }
+  };
+
+  if (loading) {
+    return <HomeSkeleton />;
+  }
+
   return (
     <div className="page-shell">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-        <div>
-          <h1 style={{ marginBottom: '0.3rem' }}>Browse Titles</h1>
-          <p style={{ marginTop: 0, color: 'var(--muted)' }}>
-            Personalized &amp; age-filtered for{' '}
-            {profile ? `${profile.name} (${profile.ageLimit}+)` : 'your active profile'}.
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.6rem' }}>
-          <Link to="/search" className="btn">
-            Search &amp; Filter
-          </Link>
-          <Link to="/profiles" className="btn">
-            Switch Profile
-          </Link>
-        </div>
-      </div>
-
       {error ? (
         <div className="alert-error">
           <p>{error}</p>
         </div>
       ) : null}
 
-      {loading ? (
-        <p style={{ color: 'var(--muted)' }}>Loading your home feed...</p>
-      ) : (
-        <>
-          {continueItems.length > 0 ? (
-            <section className="row-section">
-              <div className="row-header">
-                <h2>Continue Watching</h2>
-                <Link to="/history" style={{ fontSize: '0.88rem', color: 'var(--muted)' }}>
-                  View History &rarr;
-                </Link>
-              </div>
-              <div className="grid-cards">
-                {continueItems.map((item) => {
-                  const title = titleMap.get(item.titleId);
-                  if (!title) {
-                    return null;
-                  }
-                  const targetVideoId = item.nextEpisode?.videoId ?? item.videoId;
-                  const ratio = item.durationSec > 0 ? item.positionSec / item.durationSec : 0;
-                  const sub = item.nextEpisode
-                    ? `Up next: S${item.nextEpisode.seasonNumber}E${item.nextEpisode.episodeNumber}`
-                    : `Resume at ${formatDuration(item.positionSec)}`;
-                  return (
-                    <TitleCard
-                      key={`${item.titleId}:${item.videoId}`}
-                      title={title}
-                      href={`/watch/${encodeURIComponent(targetVideoId)}`}
-                      subtitle={sub}
-                      progressRatio={item.nextEpisode ? undefined : ratio}
-                      badge={item.nextEpisode ? 'NEXT EP' : 'RESUME'}
-                    />
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
+      {heroTitle ? (
+        <HeroBillboard
+          title={heroTitle}
+          playHref={heroPlayHref}
+          inMyList={myListIds.has(heroTitle.id)}
+          togglingList={togglingHeroList}
+          onToggleMyList={(id) => void handleToggleHeroList(id)}
+        />
+      ) : null}
 
-          {recRows.map((row) => (
-            <section key={row.key} className="row-section">
-              <div className="row-header">
-                <h2>{row.title}</h2>
-              </div>
-              <div className="grid-cards">
-                {row.cards.map((title) => (
-                  <TitleCard key={title.id} title={title} />
-                ))}
-              </div>
-            </section>
+      {continueItems.length > 0 ? (
+        <MediaRow title="Continue Watching" actionLabel="View History" actionTo="/history">
+          {continueItems.map((item) => {
+            const title = titleMap.get(item.titleId);
+            if (!title) {
+              return null;
+            }
+            const targetVideoId = item.nextEpisode?.videoId ?? item.videoId;
+            const ratio = item.durationSec > 0 ? item.positionSec / item.durationSec : 0;
+            const sub = item.nextEpisode
+              ? `Up next: S${item.nextEpisode.seasonNumber}E${item.nextEpisode.episodeNumber}`
+              : `Resume at ${formatDuration(item.positionSec)}`;
+            return (
+              <TitleCard
+                key={`${item.titleId}:${item.videoId}`}
+                title={title}
+                inCarousel
+                href={buildWatchHref(targetVideoId, title.id)}
+                subtitle={sub}
+                progressRatio={item.nextEpisode ? undefined : ratio}
+                badge={item.nextEpisode ? 'NEXT EP' : 'RESUME'}
+              />
+            );
+          })}
+        </MediaRow>
+      ) : null}
+
+      {recRows.map((row) => (
+        <MediaRow key={row.key} title={row.title}>
+          {row.cards.map((title) => (
+            <TitleCard key={title.id} title={title} inCarousel />
           ))}
+        </MediaRow>
+      ))}
 
-          <section className="row-section">
-            <div className="row-header">
-              <h2>All Published Titles</h2>
-            </div>
-            {catalogTitles.length === 0 ? (
-              <div className="card">
-                <p style={{ margin: 0, color: 'var(--muted)' }}>
-                  No published titles found yet. Creators can upload and publish titles in{' '}
-                  <Link to="/studio" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
-                    Creator Studio
-                  </Link>
-                  .
-                </p>
-              </div>
-            ) : (
-              <div className="grid-cards">
-                {catalogTitles.map((title) => (
-                  <TitleCard key={title.id} title={title} />
-                ))}
-              </div>
-            )}
-          </section>
-        </>
-      )}
+      <MediaRow title="All Published Titles" actionLabel="Browse & Filter" actionTo="/search">
+        {catalogTitles.length === 0 ? (
+          <div className="card" style={{ minWidth: '340px' }}>
+            <p style={{ margin: 0, color: 'var(--muted)' }}>
+              No published titles found yet. Creators can upload and publish titles in{' '}
+              <Link to="/studio" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
+                Creator Studio
+              </Link>
+              .
+            </p>
+          </div>
+        ) : (
+          catalogTitles.map((title) => <TitleCard key={title.id} title={title} inCarousel />)
+        )}
+      </MediaRow>
     </div>
   );
 }

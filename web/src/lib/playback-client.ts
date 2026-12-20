@@ -182,4 +182,25 @@ export class PlaybackClient {
       keepalive: true,
     }).catch(() => {});
   }
+
+  async reportProgress(
+    payload: {
+      titleId: string;
+      videoId: string;
+      positionSec: number;
+      durationSec: number;
+      state: 'playing' | 'paused' | 'ended';
+    },
+    keepalive = false,
+  ): Promise<void> {
+    const res = await this.auth.authenticatedFetch(`${this.baseUrl}/progress`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      ...(keepalive ? { keepalive: true } : {}),
+    });
+    if (!res.ok) {
+      throw await parseApiError(res);
+    }
+  }
 }

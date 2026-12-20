@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { TrashIcon } from '../components/Icons.js';
+import { GridSkeleton } from '../components/Skeletons.js';
 import { TitleCard } from '../components/TitleCard.js';
 import { ApiRequestError } from '../lib/api-error.js';
 import type { MyListItem } from '../lib/library-client.js';
@@ -94,8 +96,12 @@ export function MyListPage() {
 
   return (
     <div className="page-shell">
-      <h1>My List</h1>
-      <p style={{ color: 'var(--muted)' }}>Saved watchlist scoped to your active profile.</p>
+      <div className="page-header">
+        <div>
+          <h1>My List</h1>
+          <p>Bookmarked movies and series saved for your active viewer profile.</p>
+        </div>
+      </div>
 
       {error ? (
         <div className="alert-error">
@@ -104,13 +110,13 @@ export function MyListPage() {
       ) : null}
 
       {loading ? (
-        <p style={{ color: 'var(--muted)' }}>Loading watchlist...</p>
+        <GridSkeleton count={6} />
       ) : entries.length === 0 ? (
         <div className="card">
           <p style={{ margin: 0, color: 'var(--muted)' }}>
             Your list is empty. Explore titles on{' '}
             <Link to="/search" style={{ color: 'var(--text)', textDecoration: 'underline' }}>
-              Search
+              Browse &amp; Search
             </Link>{' '}
             to add favorites.
           </p>
@@ -134,7 +140,8 @@ export function MyListPage() {
                       style={{ width: '100%' }}
                       onClick={() => void handleRemove(entry.titleId)}
                     >
-                      Remove
+                      <TrashIcon size={14} />
+                      <span>Remove</span>
                     </button>
                   }
                 />

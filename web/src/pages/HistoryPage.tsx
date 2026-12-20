@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { PlayIcon, TrashIcon } from '../components/Icons.js';
+import { GridSkeleton } from '../components/Skeletons.js';
 import { TitleCard } from '../components/TitleCard.js';
 import { ApiRequestError } from '../lib/api-error.js';
 import type { WatchHistoryItem } from '../lib/library-client.js';
 import type { CatalogTitleItem } from '../lib/playback-client.js';
 import { formatDuration } from '../lib/player-state.js';
+import { buildWatchHref } from '../lib/ui-helpers.js';
 import { useAuth } from '../context/AuthContext.js';
 
 export function HistoryPage() {
@@ -110,12 +113,10 @@ export function HistoryPage() {
 
   return (
     <div className="page-shell">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
+      <div className="page-header">
         <div>
-          <h1 style={{ marginBottom: '0.3rem' }}>Watch History</h1>
-          <p style={{ marginTop: 0, color: 'var(--muted)' }}>
-            Playback progress &amp; completed titles for your active profile.
-          </p>
+          <h1>Watch History</h1>
+          <p>Resume playback offsets &amp; completed titles for your active viewer profile.</p>
         </div>
         {entries.length > 0 ? (
           <button
@@ -124,7 +125,8 @@ export function HistoryPage() {
             disabled={clearing}
             onClick={() => void handleClearAll()}
           >
-            {clearing ? 'Clearing...' : 'Clear All History'}
+            <TrashIcon size={15} />
+            <span>{clearing ? 'Clearing...' : 'Clear All History'}</span>
           </button>
         ) : null}
       </div>
@@ -136,7 +138,7 @@ export function HistoryPage() {
       ) : null}
 
       {loading ? (
-        <p style={{ color: 'var(--muted)' }}>Loading watch history...</p>
+        <GridSkeleton count={6} />
       ) : entries.length === 0 ? (
         <div className="card">
           <p style={{ margin: 0, color: 'var(--muted)' }}>
@@ -160,7 +162,7 @@ export function HistoryPage() {
                 <TitleCard
                   key={entry.videoId}
                   title={title}
-                  href={`/watch/${encodeURIComponent(entry.videoId)}`}
+                  href={buildWatchHref(entry.videoId, entry.titleId)}
                   subtitle={
                     entry.completed
                       ? `Completed (${formatDuration(entry.durationSec)})`
@@ -170,15 +172,21 @@ export function HistoryPage() {
                   badge={entry.completed ? 'COMPLETED' : 'WATCHED'}
                   footer={
                     <>
-                      <Link to={`/watch/${encodeURIComponent(entry.videoId)}`} className="btn btn-primary" style={{ flex: 1 }}>
-                        Resume
+                      <Link
+                        to={buildWatchHref(entry.videoId, entry.titleId)}
+                        className="btn btn-primary"
+                        style={{ flex: 1 }}
+                      >
+                        <PlayIcon size={14} />
+                        <span>Resume</span>
                       </Link>
                       <button
                         type="button"
                         className="btn"
+                        aria-label={`Remove ${title.name} from history`}
                         onClick={() => void handleDeleteItem(entry.videoId)}
                       >
-                        Remove
+                        <TrashIcon size={14} />
                       </button>
                     </>
                   }

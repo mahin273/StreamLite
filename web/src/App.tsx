@@ -1,10 +1,21 @@
-import type { ReactNode } from 'react';
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { useState, type FormEvent, type ReactNode } from 'react';
+import {
+  BrowserRouter,
+  Link,
+  NavLink,
+  Navigate,
+  Route,
+  Routes,
+  useNavigate,
+} from 'react-router-dom';
+import { LogoutIcon, SearchIcon, ShieldIcon, UploadIcon } from './components/Icons.js';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
+import { getAvatarTheme } from './lib/ui-helpers.js';
 import { AccountPage } from './pages/AccountPage.js';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage.js';
 import { HistoryPage } from './pages/HistoryPage.js';
 import { HomePage } from './pages/HomePage.js';
+import { LandingPage } from './pages/LandingPage.js';
 import { LoginPage } from './pages/LoginPage.js';
 import { MyListPage } from './pages/MyListPage.js';
 import { ProfilesPage } from './pages/ProfilesPage.js';
@@ -18,12 +29,26 @@ import { WatchPage } from './pages/WatchPage.js';
 
 function TopBar() {
   const { isAuthenticated, hasProfile, profile, user, claims, logout } = useAuth();
+  const navigate = useNavigate();
+  const [quickQuery, setQuickQuery] = useState('');
+
   const role = claims?.role ?? user?.role ?? 'viewer';
   const isCreatorOrAdmin = role === 'creator' || role === 'admin';
+  const avatar = profile ? getAvatarTheme(profile.name, profile.isKids) : null;
+
+  const handleQuickSearch = (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = quickQuery.trim();
+    if (!trimmed) {
+      navigate('/search');
+      return;
+    }
+    navigate(`/search?q=${encodeURIComponent(trimmed)}`);
+  };
 
   return (
     <header className="topbar">
-      <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+      <div className="topbar-left">
         <Link to="/" className="brand">
           STREAMLITE
         </Link>
@@ -35,7 +60,7 @@ function TopBar() {
                   Home
                 </NavLink>
                 <NavLink to="/search" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-                  Search
+                  Browse
                 </NavLink>
                 <NavLink to="/list" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
                   My List
@@ -47,25 +72,63 @@ function TopBar() {
             ) : null}
             {isCreatorOrAdmin ? (
               <NavLink to="/studio" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-                Studio
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                  <UploadIcon size={15} />
+                  Studio
+                </span>
               </NavLink>
             ) : null}
             <NavLink to="/account" className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}>
-              Account
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                <ShieldIcon size={15} />
+                Account
+              </span>
             </NavLink>
           </nav>
         ) : null}
       </div>
 
       <div className="nav-actions">
-        {profile ? <span className="pill">{profile.name} ({profile.ageLimit}+)</span> : null}
+        {isAuthenticated && hasProfile ? (
+          <form className="topbar-search" onSubmit={handleQuickSearch} role="search">
+            <span className="topbar-search-icon">
+              <SearchIcon size={15} />
+            </span>
+            <input
+              type="search"
+              aria-label="Search titles"
+              placeholder="Search titles, cast..."
+              value={quickQuery}
+              onChange={(e) => setQuickQuery(e.target.value)}
+            />
+          </form>
+        ) : null}
+
         {isAuthenticated ? (
           <>
-            <Link to="/profiles" className="btn">
-              Profiles
-            </Link>
-            <button type="button" className="btn" onClick={() => void logout()}>
-              Sign Out
+            {profile && avatar ? (
+              <Link to="/profiles" className="profile-chip" title="Switch or manage profiles">
+                <span className="profile-chip-avatar" style={{ background: avatar.gradient }}>
+                  {avatar.initials}
+                </span>
+                <span>{profile.name}</span>
+                <span className="profile-chip-age">
+                  {profile.isKids ? 'KIDS' : `${profile.ageLimit}+`}
+                </span>
+              </Link>
+            ) : (
+              <Link to="/profiles" className="btn">
+                Profiles
+              </Link>
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void logout()}
+              title="Sign Out"
+            >
+              <LogoutIcon size={15} />
+              <span>Sign Out</span>
             </button>
           </>
         ) : (
@@ -83,13 +146,35 @@ function TopBar() {
   );
 }
 
+function RootHomeOrLanding() {
+  const { initializing, isAuthenticated, hasProfile } = useAuth();
+
+  if (initializing) {
+    return (
+      <div className="page-shell">
+        <div className="skeleton skeleton-hero" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return <LandingPage />;
+  }
+
+  if (!hasProfile) {
+    return <Navigate to="/profiles" replace />;
+  }
+
+  return <HomePage />;
+}
+
 function RequireProfileRoute({ children }: { children: ReactNode }) {
   const { initializing, isAuthenticated, hasProfile } = useAuth();
 
   if (initializing) {
     return (
       <div className="page-shell">
-        <p style={{ color: 'var(--muted)' }}>Restoring session...</p>
+        <div className="skeleton skeleton-hero" />
       </div>
     );
   }
@@ -193,14 +278,7 @@ export function App() {
             }
           />
 
-          <Route
-            path="/"
-            element={
-              <RequireProfileRoute>
-                <HomePage />
-              </RequireProfileRoute>
-            }
-          />
+          <Route path="/" element={<RootHomeOrLanding />} />
           <Route
             path="/search"
             element={

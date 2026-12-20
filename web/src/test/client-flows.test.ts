@@ -10,6 +10,13 @@ import {
   LibraryClient,
 } from '../lib/library-client.js';
 import type { CatalogTitleItem } from '../lib/playback-client.js';
+import { PlaybackClient } from '../lib/playback-client.js';
+import {
+  buildProgressPayload,
+  buildWatchHref,
+  getAvatarTheme,
+  selectHeroTitle,
+} from '../lib/ui-helpers.js';
 import {
   cleanEtagHeader,
   collectPartWindowsToPresign,
@@ -294,5 +301,65 @@ describe('StudioClient direct-to-S3 multipart orchestration', () => {
       ],
     });
     assert.equal(progressUpdates[progressUpdates.length - 1], 3);
+  });
+});
+
+describe('Premium UI helpers & player progress reporting', () => {
+  it('picks featured title for hero billboard and builds watch URLs with titleId', () => {
+    const a = makeTitle('id-1', 'Alpha');
+    const b = { ...makeTitle('id-2', 'Beta'), featured: true };
+    assert.equal(selectHeroTitle([a, b])?.id, 'id-2');
+    assert.equal(selectHeroTitle([a])?.id, 'id-1');
+    assert.equal(selectHeroTitle([]), null);
+
+    assert.equal(buildWatchHref('vid-1', 'title-1'), '/watch/vid-1?titleId=title-1');
+    assert.equal(buildWatchHref('vid-1'), '/watch/vid-1');
+  });
+
+  it('derives deterministic avatar initials & theme and clamps progress payload cleanly', () => {
+    const main = getAvatarTheme('Main Viewer', false);
+    const kids = getAvatarTheme('Kids', true);
+    assert.equal(main.initials, 'MV');
+    assert.equal(kids.initials, 'KI');
+    assert.notEqual(main.gradient, kids.gradient);
+
+    assert.deepEqual(buildProgressPayload('t1', 'v1', 42.9, 30, 'playing'), {
+      titleId: 't1',
+      videoId: 'v1',
+      positionSec: 30,
+      durationSec: 30,
+      state: 'playing',
+    });
+  });
+
+  it('sends PUT /progress with keepalive flag when flushing playback position', async () => {
+    let capturedMethod = '';
+    let capturedKeepalive = false;
+    let capturedBody = '';
+    const mockFetch: typeof fetch = async (_input, init) => {
+      capturedMethod = init?.method ?? '';
+      capturedKeepalive = Boolean(init?.keepalive);
+      capturedBody = String(init?.body ?? '');
+      return new Response(JSON.stringify({ persistedMode: 'redis_buffered' }), { status: 200 });
+    };
+
+    const auth = new AuthClient({ fetchFn: mockFetch });
+    auth.setSession('profile-jwt');
+    const playback = new PlaybackClient(auth, '/api/v1', mockFetch);
+
+    await playback.reportProgress(
+      {
+        titleId: 't1',
+        videoId: 'v1',
+        positionSec: 12,
+        durationSec: 60,
+        state: 'paused',
+      },
+      true,
+    );
+
+    assert.equal(capturedMethod, 'PUT');
+    assert.equal(capturedKeepalive, true);
+    assert.equal(JSON.parse(capturedBody).positionSec, 12);
   });
 });

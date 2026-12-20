@@ -27,11 +27,14 @@ export function LoginPage() {
   };
 
   return (
-    <div className="page-shell">
+    <div className="auth-backdrop">
       <div className="card auth-card">
-        <h1 style={{ marginTop: 0 }}>Sign In</h1>
-        <p style={{ color: 'var(--muted)', fontSize: '0.92rem' }}>
-          Access tokens live in browser memory only and refresh securely via HttpOnly cookie.
+        <span className="hero-badge" style={{ display: 'inline-block', marginBottom: '0.75rem' }}>
+          ED25519 MEMORY SESSION
+        </span>
+        <h1 style={{ margin: '0 0 0.4rem' }}>Welcome Back</h1>
+        <p style={{ color: 'var(--muted)', fontSize: '0.9rem', marginTop: 0 }}>
+          Sign in to pick your viewer profile and stream adaptive HLS titles.
         </p>
 
         {error ? (
@@ -48,6 +51,7 @@ export function LoginPage() {
               type="email"
               required
               autoComplete="email"
+              placeholder="viewer@streamlite.local"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
@@ -72,12 +76,12 @@ export function LoginPage() {
 
         <div
           style={{
-            marginTop: '1.1rem',
+            marginTop: '1.15rem',
             display: 'flex',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '0.5rem',
-            fontSize: '0.88rem',
+            gap: '0.6rem',
+            fontSize: '0.86rem',
             color: 'var(--muted)',
           }}
         >
