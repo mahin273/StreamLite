@@ -247,3 +247,125 @@ a {
   align-items: center;
   gap: 0.85rem;
 }
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 1.1rem;
+  margin-left: 1.5rem;
+}
+
+.nav-link {
+  font-size: 0.92rem;
+  color: var(--muted);
+  font-weight: 500;
+  transition: color 120ms ease;
+}
+
+.nav-link:hover,
+.nav-link.active {
+  color: var(--text);
+}
+
+.alert-success {
+  background: #102a1d;
+  border: 1px solid #246b47;
+  border-radius: 8px;
+  padding: 0.9rem 1.15rem;
+  margin-bottom: 1.25rem;
+  color: #bdebd1;
+}
+
+.alert-info {
+  background: #131c2e;
+  border: 1px solid #2e456e;
+  border-radius: 8px;
+  padding: 0.9rem 1.15rem;
+  margin-bottom: 1.25rem;
+  color: #c9daf8;
+}
+
+.progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+.title-card-footer {
+  padding: 0 0.85rem 0.85rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.row-section {
+  margin-top: 2rem;
+}
+
+.row-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.row-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.filter-bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.85rem;
+  align-items: end;
+}
+
+.form-group textarea {
+  background: #0d1018;
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.95rem;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.studio-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.4fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .studio-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.upload-meter {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: #0d1018;
+  border: 1px solid var(--border);
+  overflow: hidden;
+  margin: 0.5rem 0;
+}
+
+.upload-meter-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 150ms ease;
+}
