@@ -1,6 +1,6 @@
 COMPOSE_FILE := deploy/docker-compose.yml
 
-.PHONY: up down down-v up-obs down-obs up-app down-app restart ps logs migrate build lint typecheck test e2e clean
+.PHONY: up down down-v up-obs down-obs up-app down-app restart ps logs migrate build lint typecheck test e2e fetch-media seed openapi openapi-lint clean
 
 up:
 	docker compose --env-file .env -f $(COMPOSE_FILE) --profile core up -d --wait
@@ -53,6 +53,18 @@ test:
 
 e2e:
 	./scripts/e2e.sh
+
+fetch-media:
+	./scripts/fetch-sample-media.sh
+
+seed:
+	./scripts/seed.sh
+
+openapi:
+	npm run openapi:generate
+
+openapi-lint:
+	npm run openapi:lint
 
 clean:
 	npm run clean

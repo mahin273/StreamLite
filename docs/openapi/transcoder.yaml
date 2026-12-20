@@ -1,0 +1,89 @@
+openapi: 3.0.3
+info:
+  title: StreamLite Transcoder Service API
+  version: 1.0.0
+  description: Lease-based background FFmpeg HLS worker process probes.
+servers:
+  - url: http://localhost:3007
+    description: Internal service probe endpoint
+paths:
+  /healthz:
+    get:
+      summary: Liveness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      summary: Readiness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA (Ed25519) access JWT verified via JWKS. Playback/library/recs endpoints require pid + age profile claims.
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ready
+            - degraded
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string

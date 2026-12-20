@@ -1,0 +1,458 @@
+openapi: 3.0.3
+info:
+  title: StreamLite Watch History & Library API
+  version: 1.0.0
+  description: Redis write-behind playback progress, resume offsets, Continue Watching, My List, and ratings.
+servers:
+  - url: /api/v1
+    description: API Gateway prefix
+paths:
+  /progress:
+    put:
+      tags:
+        - Progress
+      summary: Record buffered playback progress heartbeat
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutProgressDto"
+      responses:
+        "200":
+          description: Progress buffered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PutProgressResponse"
+  /progress/{videoId}:
+    get:
+      tags:
+        - Progress
+      summary: Read latest resume position for active profile + video
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: videoId
+          in: path
+          required: true
+          description: Video UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Progress snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProgressResponse"
+  /me/continue-watching:
+    get:
+      tags:
+        - Library
+      summary: List Continue Watching items (including next episode when completed)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Continue watching list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContinueWatchingItem"
+  /me/history:
+    get:
+      tags:
+        - Library
+      summary: List paginated watch history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Paginated history
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/WatchHistoryItem"
+                  nextCursor:
+                    type: string
+                    nullable: true
+    delete:
+      tags:
+        - Library
+      summary: Clear all watch history for active profile
+      security:
+        - BearerAuth: []
+      responses:
+        "204":
+          description: Cleared
+  /me/history/{videoId}:
+    delete:
+      tags:
+        - Library
+      summary: Remove a single video from watch history
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: videoId
+          in: path
+          required: true
+          description: Video UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Deleted
+  /me/list:
+    get:
+      tags:
+        - Library
+      summary: List saved titles in My List
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: cursor
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: My List items
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/MyListItem"
+                  nextCursor:
+                    type: string
+                    nullable: true
+  /me/list/{titleId}:
+    put:
+      tags:
+        - Library
+      summary: Add title to My List
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyListItem"
+    delete:
+      tags:
+        - Library
+      summary: Remove title from My List
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Removed
+  /me/ratings/{titleId}:
+    put:
+      tags:
+        - Library
+      summary: Set thumbs up (+1) or thumbs down (-1) rating
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PutRatingDto"
+      responses:
+        "200":
+          description: Saved rating
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RatingResponse"
+    delete:
+      tags:
+        - Library
+      summary: Clear rating for title
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Removed
+  /healthz:
+    get:
+      summary: Liveness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      summary: Readiness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA (Ed25519) access JWT verified via JWKS. Playback/library/recs endpoints require pid + age profile claims.
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ready
+            - degraded
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    PutProgressDto:
+      type: object
+      required:
+        - titleId
+        - videoId
+        - positionSec
+        - durationSec
+        - state
+      properties:
+        titleId:
+          type: string
+          format: uuid
+        videoId:
+          type: string
+          format: uuid
+        positionSec:
+          type: integer
+          minimum: 0
+        durationSec:
+          type: integer
+          minimum: 0
+        state:
+          type: string
+          enum:
+            - playing
+            - paused
+            - ended
+    PutProgressResponse:
+      type: object
+      properties:
+        videoId:
+          type: string
+        titleId:
+          type: string
+        positionSec:
+          type: integer
+        durationSec:
+          type: integer
+        completed:
+          type: boolean
+        persistedMode:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+    ProgressResponse:
+      type: object
+      properties:
+        videoId:
+          type: string
+        titleId:
+          type: string
+          nullable: true
+        positionSec:
+          type: integer
+        durationSec:
+          type: integer
+        completed:
+          type: boolean
+        source:
+          type: string
+        lastWatchedAt:
+          type: string
+          nullable: true
+    ContinueWatchingItem:
+      type: object
+      properties:
+        titleId:
+          type: string
+        videoId:
+          type: string
+        positionSec:
+          type: integer
+        durationSec:
+          type: integer
+        lastWatchedAt:
+          type: string
+          format: date-time
+    WatchHistoryItem:
+      type: object
+      properties:
+        videoId:
+          type: string
+        titleId:
+          type: string
+        positionSec:
+          type: integer
+        durationSec:
+          type: integer
+        completed:
+          type: boolean
+        lastWatchedAt:
+          type: string
+          format: date-time
+    MyListItem:
+      type: object
+      required:
+        - titleId
+        - addedAt
+      properties:
+        titleId:
+          type: string
+          format: uuid
+        addedAt:
+          type: string
+          format: date-time
+    PutRatingDto:
+      type: object
+      required:
+        - value
+      properties:
+        value:
+          type: integer
+          enum:
+            - -1
+            - 1
+    RatingResponse:
+      type: object
+      required:
+        - titleId
+        - value
+        - updatedAt
+      properties:
+        titleId:
+          type: string
+        value:
+          type: integer
+        updatedAt:
+          type: string
+          format: date-time

@@ -1,0 +1,208 @@
+openapi: 3.0.3
+info:
+  title: StreamLite Recommendation Service API
+  version: 1.0.0
+  description: Time-decayed trending ZSETs, sparse item-item cosine similarity rows, cold-start fallbacks, and ID-only home rails.
+servers:
+  - url: /api/v1
+    description: API Gateway prefix
+paths:
+  /recs/home:
+    get:
+      tags:
+        - Recommendations
+      summary: Get personalized or cold-start ID-only recommendation rows
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: genres
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 15
+      responses:
+        "200":
+          description: Home recommendation rails
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeRecsResponse"
+  /recs/similar/{titleId}:
+    get:
+      tags:
+        - Recommendations
+      summary: Get item-item similar title IDs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: titleId
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 12
+      responses:
+        "200":
+          description: Similar title IDs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  titleId:
+                    type: string
+                  items:
+                    type: array
+                    items:
+                      type: string
+  /recs/trending:
+    get:
+      tags:
+        - Recommendations
+      summary: Get time-decayed trending title IDs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: genre
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Trending title IDs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: string
+                  genre:
+                    type: string
+  /healthz:
+    get:
+      summary: Liveness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      summary: Readiness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA (Ed25519) access JWT verified via JWKS. Playback/library/recs endpoints require pid + age profile claims.
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ready
+            - degraded
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    HomeRow:
+      type: object
+      required:
+        - key
+        - title
+        - items
+      properties:
+        key:
+          type: string
+        title:
+          type: string
+        reasonTitleId:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+            format: uuid
+    HomeRecsResponse:
+      type: object
+      required:
+        - coldStart
+        - rows
+      properties:
+        coldStart:
+          type: boolean
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/HomeRow"

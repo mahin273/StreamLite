@@ -1,0 +1,366 @@
+openapi: 3.0.3
+info:
+  title: StreamLite Upload Service API
+  version: 1.0.0
+  description: Direct-to-S3 multipart video upload session orchestration and upload.completed outbox events.
+servers:
+  - url: /api/v1
+    description: API Gateway prefix
+paths:
+  /uploads:
+    post:
+      tags:
+        - Uploads
+      summary: Create multipart S3 upload session
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUploadDto"
+      responses:
+        "201":
+          description: Upload session initialized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateUploadResponse"
+        "403":
+          description: Not owner or unverified email
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /uploads/{id}:
+    get:
+      tags:
+        - Uploads
+      summary: Get resumable upload status and already-uploaded parts
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Upload session UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Upload status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadStatusResponse"
+    delete:
+      tags:
+        - Uploads
+      summary: Abort multipart upload session
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Upload session UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Aborted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  uploadId:
+                    type: string
+                  status:
+                    type: string
+  /uploads/{id}/parts:
+    post:
+      tags:
+        - Uploads
+      summary: Presign batch of up to 100 S3 part PUT URLs
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Upload session UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PresignPartsDto"
+      responses:
+        "200":
+          description: Presigned part URLs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignPartsResponse"
+  /uploads/{id}/complete:
+    post:
+      tags:
+        - Uploads
+      summary: Complete S3 multipart upload and emit upload.completed event
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Upload session UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompleteUploadDto"
+      responses:
+        "200":
+          description: Upload finalized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompleteUploadResponse"
+  /healthz:
+    get:
+      summary: Liveness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      summary: Readiness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA (Ed25519) access JWT verified via JWKS. Playback/library/recs endpoints require pid + age profile claims.
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ready
+            - degraded
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    CreateUploadDto:
+      type: object
+      required:
+        - videoId
+        - fileName
+        - sizeBytes
+        - contentType
+      properties:
+        videoId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 1
+        contentType:
+          type: string
+          enum:
+            - video/mp4
+            - video/quicktime
+            - video/x-matroska
+            - video/webm
+    PresignedPart:
+      type: object
+      required:
+        - n
+        - url
+      properties:
+        n:
+          type: integer
+        url:
+          type: string
+          format: uri
+    CreateUploadResponse:
+      type: object
+      required:
+        - uploadId
+        - videoId
+        - objectKey
+        - partSize
+        - totalParts
+        - parts
+        - expiresAt
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        videoId:
+          type: string
+          format: uuid
+        objectKey:
+          type: string
+        partSize:
+          type: integer
+        totalParts:
+          type: integer
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresignedPart"
+        expiresAt:
+          type: string
+          format: date-time
+    UploadStatusResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        videoId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        partSize:
+          type: integer
+        sizeBytes:
+          type: integer
+        expiresAt:
+          type: string
+          format: date-time
+        uploadedParts:
+          type: array
+          items:
+            type: object
+            properties:
+              partNumber:
+                type: integer
+              etag:
+                type: string
+              sizeBytes:
+                type: integer
+    PresignPartsDto:
+      type: object
+      required:
+        - partNumbers
+      properties:
+        partNumbers:
+          type: array
+          items:
+            type: integer
+    PresignPartsResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        expiresIn:
+          type: integer
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/PresignedPart"
+    CompleteUploadDto:
+      type: object
+      required:
+        - parts
+      properties:
+        parts:
+          type: array
+          items:
+            type: object
+            required:
+              - n
+              - etag
+            properties:
+              n:
+                type: integer
+              etag:
+                type: string
+    CompleteUploadResponse:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        videoId:
+          type: string
+          format: uuid
+        status:
+          type: string
+        objectKey:
+          type: string
+        completedAt:
+          type: string
+          format: date-time
