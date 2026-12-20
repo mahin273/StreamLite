@@ -184,6 +184,7 @@ export function HomePage() {
                 key={`${item.titleId}:${item.videoId}`}
                 title={title}
                 inCarousel
+                variant="landscape"
                 href={buildWatchHref(targetVideoId, title.id)}
                 subtitle={sub}
                 progressRatio={item.nextEpisode ? undefined : ratio}
@@ -194,15 +195,24 @@ export function HomePage() {
         </MediaRow>
       ) : null}
 
-      {recRows.map((row) => (
-        <MediaRow key={row.key} title={row.title}>
-          {row.cards.map((title) => (
-            <TitleCard key={title.id} title={title} inCarousel />
-          ))}
-        </MediaRow>
-      ))}
+      {recRows.map((row) => {
+        const isTrending = row.key === 'trending';
+        return (
+          <MediaRow key={row.key} title={isTrending ? 'Top Trending Now' : row.title}>
+            {row.cards.map((title, idx) => (
+              <TitleCard
+                key={title.id}
+                title={title}
+                inCarousel
+                variant="portrait"
+                rank={isTrending ? idx + 1 : undefined}
+              />
+            ))}
+          </MediaRow>
+        );
+      })}
 
-      <MediaRow title="All Published Titles" actionLabel="Browse & Filter" actionTo="/search">
+      <MediaRow title="Explore Full Catalog" actionLabel="Browse & Filter" actionTo="/search">
         {catalogTitles.length === 0 ? (
           <div className="card" style={{ minWidth: '340px' }}>
             <p style={{ margin: 0, color: 'var(--muted)' }}>
@@ -214,7 +224,9 @@ export function HomePage() {
             </p>
           </div>
         ) : (
-          catalogTitles.map((title) => <TitleCard key={title.id} title={title} inCarousel />)
+          catalogTitles.map((title) => (
+            <TitleCard key={title.id} title={title} inCarousel variant="portrait" />
+          ))
         )}
       </MediaRow>
     </div>

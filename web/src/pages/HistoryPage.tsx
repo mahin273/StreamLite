@@ -162,6 +162,7 @@ export function HistoryPage() {
                 <TitleCard
                   key={entry.videoId}
                   title={title}
+                  variant="landscape"
                   href={buildWatchHref(entry.videoId, entry.titleId)}
                   subtitle={
                     entry.completed

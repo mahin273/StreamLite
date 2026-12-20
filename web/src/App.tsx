@@ -8,6 +8,7 @@ import {
   Routes,
   useNavigate,
 } from 'react-router-dom';
+import { Footer } from './components/Footer.js';
 import { LogoutIcon, SearchIcon, ShieldIcon, UploadIcon } from './components/Icons.js';
 import { AuthProvider, useAuth } from './context/AuthContext.js';
 import { getAvatarTheme } from './lib/ui-helpers.js';
@@ -321,6 +322,7 @@ export function App() {
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        <Footer />
       </AuthProvider>
     </BrowserRouter>
   );
