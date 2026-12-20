@@ -37,6 +37,7 @@ Thumbs.db
 tmp/
 scratch/
 sample-media/
+loadtest/results/
 
 *.md
 !README.md
