@@ -24,6 +24,18 @@ export default tseslint.config(
     },
   },
   {
+    files: ['loadtest/**/*.js'],
+    languageOptions: {
+      globals: {
+        __ENV: 'readonly',
+        __VU: 'readonly',
+        __ITER: 'readonly',
+        open: 'readonly',
+        console: 'readonly',
+      },
+    },
+  },
+  {
     files: ['web/**/*.{ts,tsx}'],
     languageOptions: {
       globals: {
