@@ -36,6 +36,7 @@ Thumbs.db
 # Scratch & temporary testing data
 tmp/
 scratch/
+sample-media/
 
 *.md
 !README.md

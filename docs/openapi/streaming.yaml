@@ -1,0 +1,232 @@
+openapi: 3.0.3
+info:
+  title: StreamLite Streaming Authorization API
+  version: 1.0.0
+  description: Playback authorization, parental maturity enforcement, Redis concurrent stream slots, and Nginx secure_link
+    URL signing.
+servers:
+  - url: /api/v1
+    description: API Gateway prefix
+paths:
+  /playback:
+    post:
+      tags:
+        - Playback
+      summary: Authorize playback session & sign expiring HLS manifest URL
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartPlaybackDto"
+      responses:
+        "201":
+          description: Authorized session & signed manifest
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StartPlaybackResponse"
+        "403":
+          description: Profile age restriction or missing pid
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "409":
+          description: Video not READY
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+        "429":
+          description: STREAM_LIMIT exceeded
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /playback/{sessionId}/heartbeat:
+    put:
+      tags:
+        - Playback
+      summary: Refresh concurrent stream lock TTL
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Playback session UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Renewed session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeartbeatResponse"
+  /playback/{sessionId}:
+    delete:
+      tags:
+        - Playback
+      summary: Release concurrent stream slot on playback end/unload
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          description: Playback session UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Released
+  /healthz:
+    get:
+      summary: Liveness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      summary: Readiness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA (Ed25519) access JWT verified via JWKS. Playback/library/recs endpoints require pid + age profile claims.
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ready
+            - degraded
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    StartPlaybackDto:
+      type: object
+      required:
+        - videoId
+      properties:
+        videoId:
+          type: string
+          format: uuid
+    StartPlaybackResponse:
+      type: object
+      required:
+        - sessionId
+        - manifestUrl
+        - expiresAt
+        - resumePositionSec
+        - subtitles
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        manifestUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+        resumePositionSec:
+          type: integer
+        subtitles:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              lang:
+                type: string
+              label:
+                type: string
+              url:
+                type: string
+        nextEpisode:
+          type: object
+          properties:
+            videoId:
+              type: string
+            title:
+              type: string
+            episodeNumber:
+              type: integer
+            seasonNumber:
+              type: integer
+    HeartbeatResponse:
+      type: object
+      required:
+        - sessionId
+        - expiresAt
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        expiresAt:
+          type: string
+          format: date-time

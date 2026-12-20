@@ -1,0 +1,722 @@
+openapi: 3.0.3
+info:
+  title: StreamLite Catalog Service API
+  version: 1.0.0
+  description: Published catalog browsing, FTS + trigram search, seasons/episodes, creator CRUD, presigned image/subtitle
+    uploads, and admin featured flags.
+servers:
+  - url: /api/v1
+    description: API Gateway prefix
+paths:
+  /titles:
+    get:
+      tags:
+        - Catalog
+      summary: List published titles (cursor paginated, maturity filtered, or batch ?ids=)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: ids
+          in: query
+          schema:
+            type: string
+        - name: genre
+          in: query
+          schema:
+            type: string
+        - name: year
+          in: query
+          schema:
+            type: integer
+        - name: type
+          in: query
+          schema:
+            type: string
+            enum:
+              - movie
+              - series
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum:
+              - newest
+              - year
+              - name
+        - name: cursor
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Paginated titles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaginatedTitles"
+        "304":
+          description: Not Modified (ETag matched)
+    post:
+      tags:
+        - Creator
+      summary: Create draft title (creator/admin + verified email)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTitleDto"
+      responses:
+        "201":
+          description: Draft title created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+        "403":
+          description: Forbidden
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /titles/search:
+    get:
+      tags:
+        - Catalog
+      summary: Search published titles using Postgres FTS + pg_trgm similarity
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+      responses:
+        "200":
+          description: Matched titles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Title"
+  /titles/by-slug/{slug}:
+    get:
+      tags:
+        - Catalog
+      summary: Get title details by URL slug
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Title detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /titles/{id}:
+    get:
+      tags:
+        - Catalog
+      summary: Get title by UUID (owners/admins can view drafts)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Title detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+        "404":
+          description: Not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+    patch:
+      tags:
+        - Creator
+      summary: Update title metadata
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTitleDto"
+      responses:
+        "200":
+          description: Updated title
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+  /titles/{id}/episodes:
+    get:
+      tags:
+        - Catalog
+      summary: List seasons and episodes for series title
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Seasons list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SeasonGroup"
+    post:
+      tags:
+        - Creator
+      summary: Create episode under season
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateEpisodeDto"
+      responses:
+        "201":
+          description: Created episode video
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Video"
+  /titles/{id}/seasons:
+    post:
+      tags:
+        - Creator
+      summary: Create season under series title
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSeasonDto"
+      responses:
+        "201":
+          description: Created season
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeasonGroup"
+  /titles/{id}/images:
+    post:
+      tags:
+        - Creator
+      summary: Presign S3 PUT URL for poster or backdrop artwork
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateImageUploadDto"
+      responses:
+        "200":
+          description: Presigned PUT URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignedUpload"
+  /titles/{id}/publish:
+    post:
+      tags:
+        - Creator
+      summary: Publish draft title (requires >= 1 READY video)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Published title
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+        "409":
+          description: No READY video yet
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+  /titles/{id}/archive:
+    post:
+      tags:
+        - Creator
+      summary: Archive title (hides from catalog & recommendations)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Archived title
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+  /genres:
+    get:
+      tags:
+        - Catalog
+      summary: List distinct genres visible to current profile
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Genre names
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - genres
+                properties:
+                  genres:
+                    type: array
+                    items:
+                      type: string
+  /videos/{id}/subtitles:
+    post:
+      tags:
+        - Creator
+      summary: Presign S3 PUT URL for WebVTT subtitle track
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Video UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSubtitleDto"
+      responses:
+        "200":
+          description: Presigned subtitle upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PresignedUpload"
+  /admin/titles/{id}/featured:
+    patch:
+      tags:
+        - Admin
+      summary: Toggle featured hero flag on title
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Title UUID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SetFeaturedDto"
+      responses:
+        "200":
+          description: Updated title
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Title"
+  /healthz:
+    get:
+      summary: Liveness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /readyz:
+    get:
+      summary: Readiness probe
+      tags:
+        - Health
+      responses:
+        "200":
+          description: Dependencies reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service dependency unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: EdDSA (Ed25519) access JWT verified via JWKS. Playback/library/recs endpoints require pid + age profile claims.
+  schemas:
+    ProblemDetails:
+      type: object
+      required:
+        - status
+        - title
+        - detail
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        requestId:
+          type: string
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - ready
+            - degraded
+        checks:
+          type: object
+          additionalProperties:
+            type: string
+    MessageResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+    CreateTitleDto:
+      type: object
+      required:
+        - type
+        - name
+        - year
+      properties:
+        type:
+          type: string
+          enum:
+            - movie
+            - series
+        name:
+          type: string
+        synopsis:
+          type: string
+        year:
+          type: integer
+        rating:
+          type: integer
+          minimum: 0
+          maximum: 18
+        genres:
+          type: array
+          items:
+            type: string
+        cast:
+          type: array
+          items:
+            type: string
+    UpdateTitleDto:
+      type: object
+      properties:
+        name:
+          type: string
+        synopsis:
+          type: string
+        year:
+          type: integer
+        rating:
+          type: integer
+          minimum: 0
+          maximum: 18
+        genres:
+          type: array
+          items:
+            type: string
+        cast:
+          type: array
+          items:
+            type: string
+    CreateSeasonDto:
+      type: object
+      required:
+        - number
+      properties:
+        number:
+          type: integer
+          minimum: 1
+    CreateEpisodeDto:
+      type: object
+      required:
+        - seasonId
+        - episodeNumber
+        - name
+      properties:
+        seasonId:
+          type: string
+          format: uuid
+        episodeNumber:
+          type: integer
+        name:
+          type: string
+    CreateImageUploadDto:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          type: string
+          enum:
+            - poster
+            - backdrop
+        contentType:
+          type: string
+          enum:
+            - image/jpeg
+            - image/png
+            - image/webp
+    CreateSubtitleDto:
+      type: object
+      required:
+        - lang
+        - label
+      properties:
+        lang:
+          type: string
+        label:
+          type: string
+    SetFeaturedDto:
+      type: object
+      required:
+        - featured
+      properties:
+        featured:
+          type: boolean
+    Video:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        titleId:
+          type: string
+          format: uuid
+        seasonId:
+          type: string
+          nullable: true
+        episodeNumber:
+          type: integer
+          nullable: true
+        name:
+          type: string
+        status:
+          type: string
+        durationSec:
+          type: integer
+    Title:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - movie
+            - series
+        name:
+          type: string
+        slug:
+          type: string
+        synopsis:
+          type: string
+        releaseYear:
+          type: integer
+        ageRating:
+          type: integer
+        genres:
+          type: array
+          items:
+            type: string
+        posterKey:
+          type: string
+          nullable: true
+        backdropKey:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - draft
+            - published
+            - archived
+        featured:
+          type: boolean
+        videos:
+          type: array
+          items:
+            $ref: "#/components/schemas/Video"
+    PaginatedTitles:
+      type: object
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Title"
+        nextCursor:
+          type: string
+          nullable: true
+    SeasonGroup:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        titleId:
+          type: string
+          format: uuid
+        number:
+          type: integer
+        episodes:
+          type: array
+          items:
+            $ref: "#/components/schemas/Video"
+    PresignedUpload:
+      type: object
+      required:
+        - uploadUrl
+        - objectKey
+        - expiresIn
+      properties:
+        uploadUrl:
+          type: string
+          format: uri
+        objectKey:
+          type: string
+        expiresIn:
+          type: integer

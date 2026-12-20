@@ -23,7 +23,9 @@
     "typecheck": "tsc -b --noEmit",
     "clean": "npm run clean --workspaces --if-present",
     "proto:lint": "buf lint proto",
-    "proto:generate": "buf generate proto"
+    "proto:generate": "buf generate proto",
+    "openapi:generate": "node scripts/generate-openapi.mjs",
+    "openapi:lint": "node scripts/validate-openapi.mjs"
   },
   "devDependencies": {
     "@bufbuild/buf": "^1.75.0",
